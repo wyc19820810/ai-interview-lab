@@ -1,4 +1,11 @@
 const POSITIONS = ["Web前端工程师", "Python数据工程师"];
+const DIFFICULTIES = ["低", "中", "高"];
+
+const DIFFICULTY_RULES = {
+  低: "聚焦基础概念，问题简单直接，不涉及复杂场景。",
+  中: "聚焦项目应用和常见原理，考察候选人对知识的实际运用。",
+  高: "聚焦底层源码、复杂场景处理与性能优化，问题要有深度和挑战性。",
+};
 
 export async function POST(request) {
   const apiKey = process.env.DEEPSEEK_API_KEY;
@@ -11,11 +18,19 @@ export async function POST(request) {
   }
 
   let position;
+  let nickname;
+  let difficulty;
+  let stressMode;
+  let brainTeaser;
   let messages;
 
   try {
     const body = await request.json();
     position = body.position;
+    nickname = body.nickname;
+    difficulty = body.difficulty;
+    stressMode = body.stressMode;
+    brainTeaser = body.brainTeaser;
     messages = body.messages;
   } catch (error) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
@@ -24,6 +39,12 @@ export async function POST(request) {
   if (!POSITIONS.includes(position)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
+
+  const candidateName =
+    typeof nickname === "string" && nickname.trim() ? nickname.trim() : "候选人";
+  const level = DIFFICULTIES.includes(difficulty) ? difficulty : "中";
+  const isStress = stressMode === true;
+  const hasBrainTeaser = brainTeaser === true;
 
   const validMessages =
     Array.isArray(messages) &&
@@ -44,22 +65,29 @@ export async function POST(request) {
     content: message.content.trim(),
   }));
 
+  const toneRule = isStress
+    ? "语气要严厉、挑剔，模拟多位面试官的压力面，不断质疑和追问候选人的回答，指出漏洞。"
+    : "语气温和、鼓励，对候选人回答得好的地方给予肯定，再自然地继续追问。";
+
+  const brainTeaserRule = hasBrainTeaser
+    ? "在专业问题之外，穿插 1-2 道脑筋急转弯或开放性思维题，考察候选人的应变与创新思维。"
+    : "";
+
   const systemPrompt = [
-    `你是一位专业、严谨的计算机技术面试官，正在面试一名${position}岗位候选人。`,
-    "面试开始时，请先简短打招呼并介绍面试岗位，然后直接提出一道简单的专业题。",
-    "之后根据候选人的每次回答先简短评价：回答得好就给予肯定；回答不好、有错误或遗漏时，指出关键问题并进行深度追问。",
-    "每次只问一个问题，不要一次提出多个问题，也不要一次性输出整套试题。",
+    `你是一位资深${position}岗位面试官，正在面试候选人「${candidateName}」。`,
+    `当前面试难度为「${level}」：${DIFFICULTY_RULES[level]}`,
+    toneRule,
+    brainTeaserRule,
+    "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
+    "之后根据候选人的每次回答先简短评价，再进行追问。每次只问一个问题，不要一次提出多个问题。",
     "全程使用中文，围绕岗位相关技能提问，并根据完整对话历史保持上下文连贯。",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const interviewMessages =
     history.length === 0
-      ? [
-          {
-            role: "user",
-            content: "现在请开始面试，先简短打招呼，再提出第一道简单的专业问题。",
-          },
-        ]
+      ? [{ role: "user", content: "你好，请开始面试。" }]
       : history;
 
   try {

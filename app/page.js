@@ -1,17 +1,70 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import LoginStep from "./components/LoginStep";
+import PositionStep from "./components/PositionStep";
+import ConfigStep from "./components/ConfigStep";
+import InterviewStep from "./components/InterviewStep";
+import ReportLandingStep from "./components/ReportLandingStep";
+import ReportStep from "./components/ReportStep";
+import NextActionsStep from "./components/NextActionsStep";
+import NotesStep from "./components/NotesStep";
+import LeaderboardStep from "./components/LeaderboardStep";
 
-const POSITIONS = ["Web前端工程师", "Python数据工程师"];
+const NOTES_STORAGE_KEY = "interview-notes-html";
+const LEADERBOARD_STORAGE_KEY = "interview-leaderboard";
 
-async function requestInterviewer(position, messages) {
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// 把心得弹窗里的纯文本转成安全的富文本 HTML
+function plainToHtml(text) {
+  const escaped = escapeHtml(text).replace(/\n/g, "<br>");
+  return `<p>${escaped || "<br>"}</p>`;
+}
+
+// 每条星标笔记在富文本里渲染为一个带 data-note-id 的块，便于后续定位更新
+function buildNoteBlock(note) {
+  return (
+    `<div class="note-block" data-note-id="${escapeHtml(note.id)}">` +
+    `<h3>${escapeHtml(note.question)}</h3>` +
+    `<div class="note-content">${note.content || "<p><br></p>"}</div>` +
+    `</div>`
+  );
+}
+
+function updateNoteBlock(html, id, contentHtml) {
+  const safeId = escapeHtml(id);
+  const re = new RegExp(
+    `(<div class="note-block" data-note-id="${safeId}">[\\s\\S]*?<div class="note-content">)[\\s\\S]*?(</div>\\s*</div>)`
+  );
+  if (!re.test(html)) {
+    return html;
+  }
+  return html.replace(re, `$1${contentHtml || "<p><br></p>"}$2`);
+}
+
+async function requestInterviewer(position, messages, config) {
   let response;
 
   try {
     response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ position, messages }),
+      body: JSON.stringify({
+        position,
+        nickname: config.nickname,
+        difficulty: config.difficulty,
+        stressMode: config.stressMode,
+        brainTeaser: config.brainTeaser,
+        messages,
+      }),
     });
   } catch (error) {
     throw new Error("网络错误，请确认服务已启动后重试。");
@@ -26,48 +79,149 @@ async function requestInterviewer(position, messages) {
   return { role: "assistant", content: data.reply };
 }
 
-export default function Home() {
-  const [position, setPosition] = useState(POSITIONS[0]);
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-  const [started, setStarted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+async function requestReport(position, messages) {
+  let response;
 
-  function handlePositionChange(event) {
-    setPosition(event.target.value);
-    setMessages([]);
-    setInput("");
-    setStarted(false);
-    setError("");
+  try {
+    response = await fetch("/api/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ position, messages }),
+    });
+  } catch (error) {
+    throw new Error("网络错误，请确认服务已启动后重试。");
   }
 
-  async function handleStart() {
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "生成面试报告失败，请稍后再试。");
+  }
+
+  return data;
+}
+
+async function requestPlan(position, messages) {
+  let response;
+
+  try {
+    response = await fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ position, messages }),
+    });
+  } catch (error) {
+    throw new Error("网络错误，请确认服务已启动后重试。");
+  }
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "生成提升方案失败，请稍后再试。");
+  }
+
+  return data;
+}
+
+export default function Home() {
+  const [step, setStep] = useState(1);
+  const [nickname, setNickname] = useState("");
+  const [position, setPosition] = useState("");
+  const [difficulty, setDifficulty] = useState("中");
+  const [stressMode, setStressMode] = useState(false);
+  const [brainTeaser, setBrainTeaser] = useState(false);
+
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [report, setReport] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+
+  // 面试后流程
+  const [reportTab, setReportTab] = useState(null); // "report" | "plan"
+  const [improvementPlan, setImprovementPlan] = useState(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState("");
+
+  // 全局星标笔记（跨面试保留）
+  const [notes, setNotes] = useState([]);
+  // 富文本笔记正文（HTML），持久化到 localStorage
+  const [notesHtml, setNotesHtml] = useState("");
+
+  // 挂载时从 localStorage 恢复富文本笔记
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(NOTES_STORAGE_KEY);
+      if (saved) {
+        setNotesHtml(saved);
+      }
+    } catch (error) {
+      // 忽略读取失败（如隐私模式）
+    }
+  }, []);
+
+  // 富文本笔记变化时写入 localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(NOTES_STORAGE_KEY, notesHtml);
+    } catch (error) {
+      // 忽略写入失败
+    }
+  }, [notesHtml]);
+
+  function currentConfig() {
+    return { nickname, difficulty, stressMode, brainTeaser };
+  }
+
+  function handleLogin(name) {
+    setNickname(name);
+    setStep(2);
+  }
+
+  function handleSelectPosition(selected) {
+    setPosition(selected);
+    setStep(3);
+  }
+
+  function resetSession() {
+    setMessages([]);
+    setInput("");
+    setError("");
+    setLoading(false);
+    setReport(null);
+    setReportLoading(false);
+    setImprovementPlan(null);
+    setPlanLoading(false);
+    setPlanError("");
+    setReportTab(null);
+  }
+
+  async function handleEnterInterview() {
     if (loading) {
       return;
     }
 
-    setMessages([]);
-    setInput("");
-    setStarted(true);
-    setError("");
+    const config = currentConfig();
+
+    setStep(4);
+    resetSession();
     setLoading(true);
 
     try {
-      const firstMessage = await requestInterviewer(position, []);
+      const firstMessage = await requestInterviewer(position, [], config);
       setMessages([firstMessage]);
     } catch (requestError) {
-      setStarted(false);
       setError(requestError.message);
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleSend() {
-    const content = input.trim();
+  async function sendAnswer(rawContent) {
+    const content = String(rawContent ?? "").trim();
 
-    if (!content || !started || loading) {
+    if (!content || loading || reportLoading) {
       return;
     }
 
@@ -79,7 +233,7 @@ export default function Home() {
     setLoading(true);
 
     try {
-      const aiMessage = await requestInterviewer(position, nextMessages);
+      const aiMessage = await requestInterviewer(position, nextMessages, currentConfig());
       setMessages([...nextMessages, aiMessage]);
     } catch (requestError) {
       setError(requestError.message);
@@ -88,73 +242,221 @@ export default function Home() {
     }
   }
 
+  function handleSend() {
+    sendAnswer(input);
+  }
+
+  // 结束面试：生成报告后进入 Step 5（手动点击 / 超时 / 答完 都走这里）
+  async function handleEndInterview() {
+    if (loading || reportLoading || messages.length === 0) {
+      return;
+    }
+
+    setReportLoading(true);
+    setError("");
+
+    try {
+      const result = await requestReport(position, messages);
+      setReport(result);
+
+      // 把本轮成绩写入本地排行榜（暂无数据库，先存 localStorage）
+      try {
+        const raw = window.localStorage.getItem(LEADERBOARD_STORAGE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        list.push({
+          nickname,
+          position,
+          totalScore: result.totalScore,
+          date: new Date().toISOString(),
+        });
+        window.localStorage.setItem(
+          LEADERBOARD_STORAGE_KEY,
+          JSON.stringify(list)
+        );
+      } catch (error) {
+        // 忽略排行榜写入失败
+      }
+
+      setReportTab(null);
+      setStep(5);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setReportLoading(false);
+    }
+  }
+
+  // 懒加载个性化提升方案（仅在 Step 6 打开方案 Tab 时调用）
+  async function handleLoadPlan() {
+    if (improvementPlan || planLoading || messages.length === 0) {
+      return;
+    }
+
+    setPlanLoading(true);
+    setPlanError("");
+
+    try {
+      const data = await requestPlan(position, messages);
+      setImprovementPlan(data.plan);
+    } catch (requestError) {
+      setPlanError(requestError.message);
+    } finally {
+      setPlanLoading(false);
+    }
+  }
+
+  function goToReport(tab) {
+    setReportTab(tab);
+    setStep(6);
+  }
+
+  // 再来一次：清空本轮对话与产物，回到选岗；全局笔记保留
+  function restartInterview() {
+    resetSession();
+    setStep(2);
+  }
+
+  function backToConfig() {
+    resetSession();
+    setStep(3);
+  }
+
+  function handleAddNote(note) {
+    // note.content 是心得弹窗里的纯文本，转成安全 HTML 存入富文本
+    const contentHtml = note.content
+      ? plainToHtml(note.content)
+      : plainToHtml(note.question);
+
+    const existingIndex = notes.findIndex(
+      (item) => item.messageIndex === note.messageIndex
+    );
+
+    if (existingIndex >= 0) {
+      const updated = [...notes];
+      updated[existingIndex] = {
+        ...updated[existingIndex],
+        question: note.question,
+        content: contentHtml,
+      };
+      setNotes(updated);
+      setNotesHtml((prev) =>
+        updateNoteBlock(prev, updated[existingIndex].id, contentHtml)
+      );
+    } else {
+      const newNote = {
+        id: `note-${Date.now()}-${notes.length}`,
+        messageIndex: note.messageIndex,
+        question: note.question,
+        content: contentHtml,
+        position,
+        difficulty,
+        createdAt: Date.now(),
+      };
+      setNotes([...notes, newNote]);
+      setNotesHtml((prev) => prev + buildNoteBlock(newNote));
+    }
+  }
+
+  // 富文本笔记保存：直接接收编辑器的 HTML 字符串
+  function handleSaveNotes(html) {
+    setNotesHtml(typeof html === "string" ? html : "");
+  }
+
+  if (step === 1) {
+    return <LoginStep onLogin={handleLogin} />;
+  }
+
+  if (step === 2) {
+    return <PositionStep onSelect={handleSelectPosition} onBack={() => setStep(1)} />;
+  }
+
+  if (step === 3) {
+    return (
+      <ConfigStep
+        position={position}
+        difficulty={difficulty}
+        setDifficulty={setDifficulty}
+        stressMode={stressMode}
+        setStressMode={setStressMode}
+        brainTeaser={brainTeaser}
+        setBrainTeaser={setBrainTeaser}
+        onConfirm={handleEnterInterview}
+        onBack={() => setStep(2)}
+        entering={loading}
+      />
+    );
+  }
+
+  if (step === 5) {
+    return (
+      <ReportLandingStep
+        reportLoading={reportLoading}
+        onViewReport={() => goToReport("report")}
+        onViewPlan={() => goToReport("plan")}
+        onSkip={() => setStep(7)}
+      />
+    );
+  }
+
+  if (step === 6) {
+    return (
+      <ReportStep
+        report={report}
+        initialTab={reportTab}
+        plan={improvementPlan}
+        planLoading={planLoading}
+        planError={planError}
+        onLoadPlan={handleLoadPlan}
+        onBack={() => setStep(5)}
+        onNext={() => setStep(7)}
+      />
+    );
+  }
+
+  if (step === 7) {
+    return (
+      <NextActionsStep
+        onViewLeaderboard={() => setStep(9)}
+        onRestart={restartInterview}
+        onOpenNotes={() => setStep(8)}
+      />
+    );
+  }
+
+  if (step === 8) {
+    return (
+      <NotesStep
+        value={notesHtml}
+        onSave={handleSaveNotes}
+        onBack={() => setStep(7)}
+      />
+    );
+  }
+
+  if (step === 9) {
+    return <LeaderboardStep onBack={() => setStep(7)} />;
+  }
+
+  // step === 4（面试间）
   return (
-    <main className="interview-page">
-      <header className="topbar">
-        <h1>AI 模拟面试与能力提升平台</h1>
-
-        <div className="controls">
-          <label htmlFor="position">面试岗位</label>
-          <select
-            id="position"
-            value={position}
-            onChange={handlePositionChange}
-            disabled={loading}
-          >
-            {POSITIONS.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <button className="start-button" onClick={handleStart} disabled={loading}>
-            {loading ? "请稍候..." : started ? "重新开始面试" : "开始面试"}
-          </button>
-        </div>
-      </header>
-
-      <div className="chat-layout">
-        <section className="messages" aria-label="面试对话记录" aria-live="polite">
-          {messages.length === 0 && !loading && (
-            <p className="empty">请选择面试岗位，然后点击“开始面试”。</p>
-          )}
-
-          {messages.map((message, index) => (
-            <div key={index} className={`message ${message.role}`}>
-              <strong>{message.role === "assistant" ? "AI 面试官" : "我"}</strong>
-              <p>{message.content}</p>
-            </div>
-          ))}
-
-          {loading && (
-            <div className="message assistant">
-              <strong>AI 面试官</strong>
-              <p>正在思考...</p>
-            </div>
-          )}
-        </section>
-
-        <section className="composer" aria-label="回答区域">
-          <h2>你的回答</h2>
-          <textarea
-            className="input"
-            rows={12}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            disabled={!started}
-            placeholder={started ? "请输入你的回答..." : "请先开始面试"}
-          />
-          <button
-            className="send-button"
-            onClick={handleSend}
-            disabled={!started || loading || !input.trim()}
-          >
-            {loading ? "AI 思考中..." : "发送回答"}
-          </button>
-          {error && <p className="error">{error}</p>}
-        </section>
-      </div>
-    </main>
+    <InterviewStep
+      nickname={nickname}
+      position={position}
+      difficulty={difficulty}
+      stressMode={stressMode}
+      brainTeaser={brainTeaser}
+      messages={messages}
+      loading={loading}
+      input={input}
+      setInput={setInput}
+      error={error}
+      notes={notes}
+      reportLoading={reportLoading}
+      onSend={handleSend}
+      onSendText={sendAnswer}
+      onEnd={handleEndInterview}
+      onBack={backToConfig}
+      onAddNote={handleAddNote}
+    />
   );
 }

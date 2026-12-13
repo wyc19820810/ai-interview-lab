@@ -1,0 +1,49 @@
+"use client";
+
+const POSITIONS = [
+  {
+    value: "Web前端工程师",
+    desc: "HTML / CSS / JavaScript / React 等前端技术",
+  },
+  {
+    value: "Python数据工程师",
+    desc: "Python / 数据处理 / ETL / 数据分析",
+  },
+];
+
+export default function PositionStep({ onSelect, onBack }) {
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
+      <div className="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5">
+        <h1 className="text-center text-2xl font-bold text-gray-900">请选择面试岗位</h1>
+        <p className="mt-2 text-center text-sm text-gray-500">选择后可在下一步配置面试难度与模式</p>
+
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          {POSITIONS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => onSelect(item.value)}
+              className="group rounded-xl border border-gray-200 p-6 text-left transition hover:border-black hover:shadow-md"
+            >
+              <h2 className="text-lg font-semibold text-gray-900 transition group-hover:text-black">
+                {item.value}
+              </h2>
+              <p className="mt-2 text-sm text-gray-500">{item.desc}</p>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-sm text-gray-500 transition hover:text-black"
+          >
+            ← 返回上一步
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

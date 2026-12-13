@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 * {
   box-sizing: border-box;
 }
@@ -175,6 +177,112 @@ h1 {
   line-height: 1.6;
 }
 
+.end-area {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.end-button {
+  padding: 13px 28px;
+  font-size: 16px;
+  color: #ffffff;
+  background: #000000;
+  border: none;
+  border-radius: 8px;
+}
+
+.report {
+  padding: 24px;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+}
+
+.report h2 {
+  margin: 0 0 20px;
+  font-size: 22px;
+}
+
+.report-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.report-chart {
+  width: 100%;
+}
+
+.total-score {
+  margin: 0;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.total-score span {
+  color: #000000;
+}
+
+.total-label {
+  margin: 4px 0 20px;
+  color: #666666;
+  font-size: 14px;
+}
+
+.score-list {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #eeeeee;
+}
+
+.score-list li {
+  padding: 10px 0;
+  display: grid;
+  grid-template-columns: 130px 1fr 48px;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.score-name {
+  color: #444444;
+  font-size: 14px;
+}
+
+.score-track {
+  height: 10px;
+  background: #eeeeee;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.score-bar {
+  height: 100%;
+  background: #000000;
+  border-radius: 5px;
+}
+
+.score-list strong {
+  text-align: right;
+  font-size: 14px;
+}
+
+.report h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.feedback {
+  margin: 0;
+  color: #333333;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 @media (max-width: 800px) {
   .interview-page {
     padding: 20px;
@@ -196,4 +304,588 @@ h1 {
   .input {
     min-height: 150px;
   }
+
+  .report-body {
+    grid-template-columns: 1fr;
+  }
+
+  .total-score {
+    font-size: 40px;
+  }
+
+  .score-list li {
+    grid-template-columns: 104px 1fr 44px;
+  }
 }
+
+.interview-dark {
+  background: #0a0a0a;
+  color: #e5e5e5;
+}
+
+.interview-dark .messages {
+  background: #171717;
+  border-color: #262626;
+}
+
+.interview-dark .empty {
+  color: #a3a3a3;
+}
+
+.interview-dark .message.assistant {
+  background: #171717;
+  border-color: #262626;
+  color: #e5e5e5;
+}
+
+.interview-dark .message.user {
+  background: #262626;
+  color: #fafafa;
+}
+
+.interview-dark .composer {
+  background: #171717;
+  border-color: #262626;
+}
+
+.interview-dark .composer h2 {
+  color: #fafafa;
+}
+
+.interview-dark .input {
+  background: #262626;
+  color: #e5e5e5;
+  border-color: #404040;
+}
+
+.interview-dark .send-button,
+.interview-dark .end-button {
+  background: #fafafa;
+  color: #0a0a0a;
+}
+
+.interview-dark .report {
+  background: #171717;
+  border-color: #262626;
+}
+
+.interview-dark .report h2,
+.interview-dark .report h3 {
+  color: #fafafa;
+}
+
+.interview-dark .total-score span {
+  color: #fafafa;
+}
+
+.interview-dark .total-label {
+  color: #a3a3a3;
+}
+
+.interview-dark .score-list,
+.interview-dark .score-list li {
+  border-color: #262626;
+}
+
+.interview-dark .score-name {
+  color: #d4d4d4;
+}
+
+.interview-dark .score-track {
+  background: #262626;
+}
+
+.interview-dark .score-bar {
+  background: #fafafa;
+}
+
+.interview-dark .feedback {
+  color: #d4d4d4;
+}
+
+.voice-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 40px 20px;
+  min-height: 420px;
+}
+
+.voice-warning {
+  max-width: 520px;
+  margin: 0;
+  padding: 12px 16px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.mic-button {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  border: none;
+  background: #000000;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.mic-button:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+.mic-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mic-button.mic-listening {
+  background: #dc2626;
+  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6);
+  animation: mic-pulse 1.4s infinite;
+}
+
+@keyframes mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 26px rgba(220, 38, 38, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+
+.mic-icon {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.voice-status {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: #111111;
+  text-align: center;
+  min-height: 28px;
+}
+
+.voice-error {
+  text-align: center;
+}
+
+.interview-dark .voice-status {
+  color: #e5e5e5;
+}
+
+.interview-dark .voice-warning {
+  color: #fca5a5;
+  background: #2a1212;
+  border-color: #7f1d1d;
+}
+
+.interview-dark .mic-button {
+  background: #fafafa;
+  color: #0a0a0a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.interview-dark .mic-button.mic-listening {
+  background: #ef4444;
+}
+
+.global-timer {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.global-timer.timer-low {
+  background: #dc2626;
+  animation: timer-blink 1s infinite;
+}
+
+.global-timer-dark {
+  background: #fafafa;
+  color: #0a0a0a;
+}
+
+.global-timer-dark.timer-low {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+@keyframes timer-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.answer-countdown {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #000000;
+  font-variant-numeric: tabular-nums;
+}
+
+.char-counter {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: #666666;
+  text-align: right;
+}
+
+.char-counter.char-full {
+  color: #cc0000;
+  font-weight: 600;
+}
+
+.interview-dark .answer-countdown {
+  color: #fafafa;
+}
+
+.interview-dark .char-counter {
+  color: #a3a3a3;
+}
+
+.interview-dark .char-counter.char-full {
+  color: #fca5a5;
+}
+
+/* 星标与心得弹窗 */
+.message-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.star-btn {
+  border: none;
+  background: transparent;
+  color: #bbb;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  transition: color 0.15s, transform 0.15s;
+}
+
+.star-btn:hover {
+  color: #f59e0b;
+  transform: scale(1.15);
+}
+
+.star-btn.starred {
+  color: #f59e0b;
+}
+
+.interview-dark .star-btn {
+  color: #525252;
+}
+
+.interview-dark .star-btn:hover,
+.interview-dark .star-btn.starred {
+  color: #fbbf24;
+}
+
+.star-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.star-modal-card {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.star-modal-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.star-modal-q {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #666;
+  max-height: 90px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.star-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.interview-dark .star-modal-card {
+  background: #171717;
+  color: #fafafa;
+}
+
+.interview-dark .star-modal-q {
+  color: #a3a3a3;
+}
+
+/* 提升方案面板 */
+.plan-panel {
+  min-height: 320px;
+}
+
+.plan-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #1f2937;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+/* 富文本笔记编辑器（react-quill snow 主题微调） */
+.rich-editor .ql-toolbar.ql-snow {
+  border-radius: 10px 10px 0 0;
+  border-color: #e5e7eb;
+  background: #f9fafb;
+}
+
+.rich-editor .ql-container.ql-snow {
+  border-radius: 0 0 10px 10px;
+  border-color: #e5e7eb;
+  font-size: 14px;
+}
+
+.rich-editor .ql-editor {
+  min-height: 360px;
+  line-height: 1.8;
+}
+
+.rich-editor .ql-editor.ql-blank::before {
+  color: #9ca3af;
+  font-style: normal;
+}
+
+/* 星标自动生成的笔记块（在编辑器内渲染） */
+.rich-editor .note-block {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+.rich-editor .note-block h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.rich-editor .note-block .note-content {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #374151;
+}
+
+/* ===== 面试官抽象半身像 ===== */
+.avatar-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 16px;
+  animation: avatar-enter 0.4s ease both;
+}
+
+.avatar-bust {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.3s ease;
+}
+
+.avatar-bust:hover {
+  transform: translateY(-4px);
+}
+
+.avatar-head {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: #fde68a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  font-size: 50px;
+  line-height: 1;
+}
+
+.avatar-shoulders {
+  width: 126px;
+  height: 58px;
+  margin-top: -12px;
+  background: #1f2937;
+  border-radius: 63px 63px 0 0;
+}
+
+/* 语音模式：大号主视觉 */
+.avatar-lg {
+  gap: 22px;
+}
+
+.avatar-lg .avatar-head {
+  width: 128px;
+  height: 128px;
+  font-size: 74px;
+}
+
+.avatar-lg .avatar-shoulders {
+  width: 184px;
+  height: 84px;
+  border-radius: 92px 92px 0 0;
+  margin-top: -16px;
+}
+
+/* 文本模式：右侧小头像 */
+.avatar-sm {
+  gap: 10px;
+}
+
+.avatar-sm .avatar-head {
+  width: 58px;
+  height: 58px;
+  font-size: 33px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.avatar-sm .avatar-shoulders {
+  width: 86px;
+  height: 42px;
+  border-radius: 43px 43px 0 0;
+  margin-top: -8px;
+}
+
+@keyframes avatar-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 文本模式右侧栏：小头像 + 回答输入区 */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+}
+
+.side-panel .composer {
+  width: 100%;
+  align-self: stretch;
+}
+
+/* 麦克风波动动画（录音中显示） */
+.voice-wave {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 30px;
+}
+
+.voice-wave span {
+  width: 6px;
+  height: 8px;
+  background: #111111;
+  border-radius: 3px;
+  animation: voice-wave-bar 0.9s ease-in-out infinite;
+}
+
+.voice-wave span:nth-child(2) { animation-delay: 0.1s; }
+.voice-wave span:nth-child(3) { animation-delay: 0.2s; }
+.voice-wave span:nth-child(4) { animation-delay: 0.3s; }
+.voice-wave span:nth-child(5) { animation-delay: 0.4s; }
+
+@keyframes voice-wave-bar {
+  0%, 100% { height: 6px; }
+  50% { height: 28px; }
+}
+
+/* 实时转写（识别中的文字） */
+.voice-interim {
+  max-width: 560px;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #f3f4f6;
+  color: #111827;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: center;
+  animation: avatar-enter 0.25s ease both;
+}
+
+.interview-dark .voice-interim {
+  background: #262626;
+  color: #f5f5f5;
+}
+
+/* 压力面暗色覆盖 */
+.interview-dark .avatar-shoulders {
+  background: #262626;
+}
+
+.interview-dark .avatar-head {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.interview-dark .avatar-sm .avatar-head {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.interview-dark .voice-wave span {
+  background: #e5e5e5;
+}
+
+
+
