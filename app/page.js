@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import WelcomeStep from "./components/WelcomeStep";
 import LoginStep from "./components/LoginStep";
 import PositionStep from "./components/PositionStep";
 import ConfigStep from "./components/ConfigStep";
@@ -124,7 +125,7 @@ async function requestPlan(position, messages) {
 }
 
 export default function Home() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
   const [nickname, setNickname] = useState("");
   const [position, setPosition] = useState("");
   const [difficulty, setDifficulty] = useState("中");
@@ -174,9 +175,17 @@ export default function Home() {
     return { nickname, difficulty, stressMode, brainTeaser };
   }
 
+  // 品牌首页「开始」进入登录；岗位卡片记住岗位并跳过选岗步骤
+  function handleStart(selectedPosition) {
+    if (selectedPosition) {
+      setPosition(selectedPosition);
+    }
+    setStep(1);
+  }
+
   function handleLogin(name) {
     setNickname(name);
-    setStep(2);
+    setStep(position ? 3 : 2);
   }
 
   function handleSelectPosition(selected) {
@@ -362,8 +371,17 @@ export default function Home() {
     setNotesHtml(typeof html === "string" ? html : "");
   }
 
+  if (step === 0) {
+    return <WelcomeStep onStart={handleStart} />;
+  }
+
   if (step === 1) {
-    return <LoginStep onLogin={handleLogin} />;
+    return (
+      <LoginStep
+        onLogin={handleLogin}
+        onBack={() => setStep(0)}
+      />
+    );
   }
 
   if (step === 2) {
