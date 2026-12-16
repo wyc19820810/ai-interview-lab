@@ -5,6 +5,8 @@ import {
   normalizeInterviewMessages,
   validateInterviewMessages,
 } from "../lib/messages";
+import { buildResumeReference } from "../lib/resume-context";
+import { normalizeResumeContext } from "../../shared/resume-config";
 
 export async function POST(request) {
   const auth = await requireUser();
@@ -21,7 +23,7 @@ export async function POST(request) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  const { position, messages } = body || {};
+  const { position, messages, resumeText } = body || {};
 
   if (!POSITION_VALUES.includes(position)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
@@ -35,6 +37,12 @@ export async function POST(request) {
     return Response.json({ error: messageError }, { status: 400 });
   }
 
+  const resume = normalizeResumeContext(resumeText);
+
+  if (!resume.ok) {
+    return Response.json({ error: resume.error }, { status: 400 });
+  }
+
   const history = normalizeInterviewMessages(messages);
 
   const systemPrompt = [
@@ -46,6 +54,7 @@ export async function POST(request) {
     "3. 给出 1-2 条鼓励性的总结，帮助候选人建立信心；",
     "4. 全程使用中文，结构清晰，使用小标题和要点列表，便于阅读；",
     "5. 直接返回方案正文，不要输出任何前后解释，不要用 markdown 代码块包裹整体内容。",
+    ...buildResumeReference(resume.text, "plan"),
   ].join("\n");
 
   const result = await requestDeepSeek({

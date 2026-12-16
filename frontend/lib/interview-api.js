@@ -1,6 +1,11 @@
 import { requestJson } from "./api-client";
 
-export async function requestInterviewer(position, messages, config) {
+export async function requestInterviewer(
+  position,
+  messages,
+  config,
+  resumeText = ""
+) {
   const data = await requestJson("/api/chat", {
     method: "POST",
     body: {
@@ -9,6 +14,7 @@ export async function requestInterviewer(position, messages, config) {
       stressMode: config.stressMode,
       brainTeaser: config.brainTeaser,
       messages,
+      resumeText,
     },
     errorMessage: "请求失败，请稍后再试。",
   });
@@ -20,18 +26,18 @@ export async function requestInterviewer(position, messages, config) {
   return { role: "assistant", content: data.reply };
 }
 
-export async function requestReport(position, messages) {
+export async function requestReport(position, messages, resumeText = "") {
   return requestJson("/api/report", {
     method: "POST",
-    body: { position, messages },
+    body: { position, messages, resumeText },
     errorMessage: "生成面试报告失败，请稍后再试。",
   });
 }
 
-export async function requestPlan(position, messages) {
+export async function requestPlan(position, messages, resumeText = "") {
   return requestJson("/api/plan", {
     method: "POST",
-    body: { position, messages },
+    body: { position, messages, resumeText },
     errorMessage: "生成提升方案失败，请稍后再试。",
   });
 }

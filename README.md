@@ -2,11 +2,13 @@
 
 一个基于 Next.js 的 AI 模拟面试 Web 应用。用户可以选择目标岗位、配置面试难度与模式，与 AI 面试官进行文字或语音对话，面试结束后获得多维评分报告、个性化提升方案，并可使用星标笔记和本地排行榜。
 
-当前版本已经接入 MySQL 数据层和真实登录鉴权：账号、密码哈希与登录会话保存在 MySQL 中，通过 httpOnly Cookie 维持会话；未登录时无法调用面试官对话、评分报告和提升方案接口。
+当前版本已经接入 MySQL 数据层、真实登录鉴权和个人简历：账号、密码哈希与登录会话保存在 MySQL 中，通过 httpOnly Cookie 维持会话；未登录时无法调用简历、面试官对话、评分报告和提升方案接口。用户登录后可以上传图片、Word（`.doc`/`.docx`）或 PDF 简历，也可以手动录入和修改解析文本；AI 会读取本轮简历，用于个性化提问和后续建议，但面试评分仍只依据当轮回答。
 
 ## 功能特性
 
 - **真实账号体系**：支持注册、登录、退出和刷新后恢复登录状态。
+- **个人简历**：登录后上传图片、Word（`.doc`/`.docx`）或 PDF 简历，支持 PDF 文本提取、Word 解析、图片/扫描版 PDF 的 OCR 文字识别，以及手动录入和修改文字。
+- **简历驱动的个性化面试**：每轮面试前可以选择使用当前简历、修改简历或跳过；画像只作为提问追问和提升建议的背景信息，不改变评分的依据。
 - **岗位选择**：支持 Web 前端工程师、Python 数据工程师两个岗位。
 - **面试配置**：可选择低/中/高难度，开启压力面或脑洞题模式。
 - **文字面试**：以聊天形式与 AI 面试官多轮对话。
@@ -30,13 +32,15 @@
 - **图表**：Recharts 雷达图
 - **富文本编辑器**：react-quill-new
 - **语音能力**：浏览器 Web Speech API（SpeechSynthesis + SpeechRecognition）
+- **简历解析**：`pdf-parse`（PDF）、`mammoth` + `word-extractor`（Word）、`tesseract.js`（图片与扫描版 PDF 的 OCR，内置离线中英文语言数据）
 
 ## 运行要求
 
-- 建议使用较新的 Node.js LTS 版本（`db:init` 使用 Node 的 `--env-file` 参数）。
+- 建议使用 Node.js 22 LTS 或更新版本（`db:init` 使用 Node 的 `--env-file` 参数；`pdf-parse` 要求 Node 20.16+ / 22.3+）。
 - 需要 MySQL 8 或更高版本，数据库字符集使用 `utf8mb4`。
 - 需要可用的 DeepSeek API Key。
 - 语音面试建议使用 Chrome 或 Edge 浏览器，并允许麦克风权限。
+- 简历上传需要 Node 进程对 `backend/uploads/resumes/` 拥有写权限；目录会在第一次上传时自动创建。
 
 ## 快速开始
 
@@ -74,7 +78,7 @@ DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
 npm run db:init
 ```
 
-该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`，并为后续简历功能预留 `resumes` 表。
+该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions` 和 `resumes` 表。已有数据库也可以重复执行，脚本只会创建缺失的表。
 
 ### 5. 启动开发服务
 
@@ -125,7 +129,6 @@ npm run db:seed-test
 | 登录昵称 | 密码 |
 | --- | --- |
 | `testuser` | `TestPass123!` |
-| `admin` | `123456` |
 
 - 这个账号只用于本地开发和演示，部署到公开环境前应删除或修改密码。
 - 如果登录时提示“昵称或密码错误”，请确认已运行 `npm run db:seed-test`，并且 `.env.local` 中的 `DATABASE_URL` 与初始化时指向同一个数据库。
@@ -135,15 +138,16 @@ npm run db:seed-test
 
 1. **首页**：点击“开始”，或直接选择岗位进入。
 2. **登录/注册**：输入昵称和密码，服务端校验后创建真实账号并自动登录。勾选“记住我”时会保持 30 天登录，否则会话默认有效 1 天。
-3. **选择岗位**：选择 Web 前端工程师或 Python 数据工程师；登录后页面顶部会显示当前昵称和“退出登录”入口。
-4. **配置面试**：设置难度、压力面、脑洞题。
-5. **进入面试间**：
+3. **准备简历**：可以上传图片、Word（`.doc`/`.docx`）或 PDF，也可以切换到“手动录入”直接填写文字；已有简历会先展示当前内容和解析文本，可修改或直接使用。点击“使用这份简历继续”进入下一步，或点击“跳过本轮，不使用简历”继续。
+4. **选择岗位**：选择 Web 前端工程师或 Python 数据工程师；登录后页面顶部会显示当前昵称和“退出登录”入口。
+5. **配置面试**：设置难度、压力面、脑洞题，并查看本轮将使用的简历文件名（或“本轮未使用简历”）。
+6. **进入面试间**：
    - 可选择“静音模式（文字）”进行文字对话；
    - 或选择“仿真模式（语音）”进行语音面试；
    - 可点击 AI 回答旁的星标按钮记录心得；
    - 达到轮数、总时长耗尽或手动点击后可结束面试。
-6. **查看结果**：查看评估报告或个性化提升方案。
-7. **后续操作**：查看排行榜、再来一次，或进入笔记模式。
+7. **查看结果**：查看评估报告或个性化提升方案；AI 会结合本轮简历给出更贴合经历的建议，但评分只基于面试回答。
+8. **后续操作**：查看排行榜、再来一次，或进入笔记模式。
 
 ## 面试规则
 
@@ -174,13 +178,15 @@ ai-interview-lab-main/
 │   │   │   └── me/route.js        # 当前用户入口（转发到 backend/handlers/auth/me.js）
 │   │   ├── chat/route.js          # 对话入口（转发到 backend/handlers/chat.js）
 │   │   ├── plan/route.js          # 提升方案入口（转发到 backend/handlers/plan.js）
-│   │   └── report/route.js        # 报告入口（转发到 backend/handlers/report.js）
+│   │   ├── report/route.js        # 报告入口（转发到 backend/handlers/report.js）
+│   │   └── resume/route.js        # 简历入口（转发到 backend/handlers/resume.js）
 ├── frontend/
 │   ├── pages/
 │   │   └── HomePage.js            # 主流程、登录恢复与状态管理
 │   ├── components/
 │   │   ├── WelcomeStep.js         # 首页欢迎页
 │   │   ├── LoginStep.js           # 真实登录/注册页
+│   │   ├── ResumeStep.js          # 简历读取、上传、手动录入与修改
 │   │   ├── PositionStep.js        # 岗位选择页与账号入口
 │   │   ├── ConfigStep.js          # 面试配置页
 │   │   ├── InterviewStep.js       # 面试间
@@ -198,6 +204,7 @@ ai-interview-lab-main/
 │   │   ├── api-client.js          # 客户端 JSON 请求（超时、非 JSON 响应处理）
 │   │   ├── interview-api.js       # 面试对话/报告/提升方案请求
 │   │   ├── notes.js               # 笔记 HTML 生成与 DOM 定位更新
+│   │   ├── resume-api.js          # 简历读取、上传、保存文本和删除请求
 │   │   └── storage-keys.js        # localStorage 键名
 │   └── styles/
 │       └── globals.css            # 全局与自定义样式
@@ -210,24 +217,31 @@ ai-interview-lab-main/
 │   │   │   └── me.js              # 获取当前登录用户
 │   │   ├── chat.js                # 面试官对话处理
 │   │   ├── plan.js                # 个性化提升方案处理
-│   │   └── report.js              # 面试评分报告处理
+│   │   ├── report.js              # 面试评分报告处理
+│   │   └── resume.js              # 简历上传、解析、读取、修改与删除处理
 │   ├── lib/
 │   │   ├── auth.js                # 会话与 Cookie 工具
 │   │   ├── database-url.cjs       # DATABASE_URL 解析（连接与脚本共用）
 │   │   ├── db.js                  # MySQL 连接池
 │   │   ├── deepseek.js            # DeepSeek 请求封装（超时与统一错误）
-│   │   └── messages.js            # 对话消息校验与上限控制
+│   │   ├── messages.js            # 对话消息校验与上限控制
+│   │   ├── parse-resume.js        # PDF/Word/图片解析与 OCR
+│   │   └── resume-context.js      # 将简历文本组装为 AI 提示背景
+│   ├── ocr-data/                  # 离线 Tesseract 中英文语言数据与来源说明
+│   ├── uploads/                   # 运行时上传目录（backend/uploads/，已加入 .gitignore）
 │   ├── scripts/
 │   │   ├── init-db.js             # 数据库初始化脚本
 │   │   ├── seed-test-user.mjs     # 创建/重置本地演示测试账号
 │   │   └── test-auth.mjs          # 登录鉴权冒烟测试（需服务已启动）
 │   └── sql/
-│       └── 001_init.sql           # 用户、会话与简历预留表结构
+│       └── 001_init.sql           # 用户、会话与简历表结构
 ├── shared/
 │   ├── credentials.js             # 昵称/密码校验（含 bcrypt 72 字节限制）
-│   └── interview-config.js        # 岗位、难度、轮数、时长与评分维度
+│   ├── interview-config.js        # 岗位、难度、轮数、时长与评分维度
+│   └── resume-config.js           # 简历文件类型、大小与文本长度限制
 ├── AGENTS.md
 ├── .env.example
+├── next.config.mjs                # 服务端依赖外部化配置
 ├── package.json
 ├── package-lock.json
 ├── postcss.config.mjs
@@ -240,12 +254,13 @@ ai-interview-lab-main/
 | --- | --- | --- |
 | `users` | 用户账号 | `username` 唯一、`password_hash`、创建/更新时间 |
 | `auth_sessions` | 服务端登录会话 | `user_id`、`token_hash` 唯一、`expires_at` |
-| `resumes` | 下一步简历功能预留 | 用户、文件名、私有存储路径、解析文本、当前简历标记 |
+| `resumes` | 用户当前简历 | `user_id`、`original_name`、`storage_path`、`file_size`、`extracted_text`、`parse_status`、`is_current` |
 
 - 密码使用 bcrypt（cost 10）哈希后保存，数据库不保存明文密码。
 - 会话使用 32 字节随机令牌；数据库只保存令牌的 SHA-256 摘要。
 - 会话默认有效期 1 天，勾选“记住我”后有效期 30 天。
 - `auth_sessions.expires_at` 过期后，查询当前用户会返回未登录。
+- 简历文件本身保存在 `backend/uploads/resumes/`，数据库只保存文件名、私有存储路径、大小、解析出的文本和当前标记；同一用户成功上传新简历后替换旧的简历记录和文件。
 
 ## API 说明
 
@@ -292,9 +307,88 @@ ai-interview-lab-main/
 
 登录 Cookie 名为 `ai_interview_session`，具有 `httpOnly`、`SameSite=Lax`、`Path=/` 属性；生产环境默认使用 `Secure`。
 
+### 简历接口（均需登录）
+
+简历接口统一返回 `Cache-Control: no-store`。单个文件不超过 10MB，解析文本上限为 12000 个字符；支持 `.pdf`、`.doc`、`.docx`、`.png`、`.jpg`、`.jpeg`、`.webp`、`.bmp`。
+
+#### `GET /api/resume`
+
+读取当前用户的简历。没有简历时返回 `200`：
+
+```json
+{
+  "resume": null
+}
+```
+
+有简历时返回类似结构：
+
+```json
+{
+  "resume": {
+    "id": 1,
+    "originalName": "resume.pdf",
+    "mimeType": "application/pdf",
+    "fileSize": 68989,
+    "text": "张小明\n求职方向：Web 前端工程师……",
+    "parseStatus": "parsed",
+    "createdAt": "2026-12-16T10:00:00.000Z",
+    "updatedAt": "2026-12-16T10:00:00.000Z"
+  }
+}
+```
+
+#### `POST /api/resume`
+
+使用 `multipart/form-data` 上传简历，字段名为 `file`。文件解析成功后返回 `201`，并将当前用户的旧简历替换为新简历：
+
+```json
+{
+  "resume": {
+    "id": 2,
+    "originalName": "resume.docx",
+    "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "fileSize": 18234,
+    "text": "……",
+    "parseStatus": "parsed"
+  },
+  "message": "简历已上传并解析成功。"
+}
+```
+
+解析规则：
+
+- PDF 优先提取文本；文本过少时自动对前 3 页做 OCR；
+- Word：`.docx` 使用 `mammoth` 提取，失败或旧版 `.doc` 使用 `word-extractor`；
+- 图片使用 `tesseract.js` 本地 OCR，语言为简体中文 + 英文；
+- 解析失败返回 `422`，不支持的格式返回 `415`，文件过大返回 `413`，数据库异常返回 `503`。失败的请求不会替换已有简历。
+
+#### `PUT /api/resume`
+
+手动录入或修改当前简历文字。请求体：
+
+```json
+{
+  "text": "教育背景、项目经历、技术栈等简历文字"
+}
+```
+
+成功返回 `200` 和保存后的 `resume` 对象。如果当前没有简历，会创建一条“手动录入简历”记录。
+
+#### `DELETE /api/resume`
+
+删除当前用户的简历记录和服务器上的简历文件，返回 `200`：
+
+```json
+{
+  "ok": true,
+  "message": "简历已删除。"
+}
+```
+
 ### `POST /api/chat`（需登录）
 
-根据面试配置和对话历史生成 AI 面试官回复。候选人昵称直接取自当前登录用户，不再接受请求体中的昵称。
+根据面试配置、对话历史和本轮简历生成 AI 面试官回复。候选人昵称直接取自当前登录用户，不再接受请求体中的昵称。`resumeText` 可选，前端会把本轮选中的简历快照传入；它只作为个性化提问与追问的背景信息。
 
 请求示例：
 
@@ -304,6 +398,7 @@ ai-interview-lab-main/
   "difficulty": "中",
   "stressMode": false,
   "brainTeaser": false,
+  "resumeText": "张小明，Web 前端工程师，熟悉 React 和 Next.js……",
   "messages": [
     { "role": "assistant", "content": "你好，请先做一个自我介绍。" }
   ]
@@ -320,13 +415,14 @@ ai-interview-lab-main/
 
 ### `POST /api/report`（需登录）
 
-根据完整面试对话生成五维评分报告。
+根据完整面试对话生成五维评分报告。`resumeText` 可选，用于让改进建议更贴合候选人的经历，但评分明确只依据面试回答。
 
 请求示例：
 
 ```json
 {
   "position": "Web前端工程师",
+  "resumeText": "张小明，Web 前端工程师，熟悉 React 和 Next.js……",
   "messages": [
     { "role": "assistant", "content": "请介绍一下事件循环。" },
     { "role": "user", "content": "事件循环是浏览器处理异步任务的机制……" }
@@ -356,13 +452,14 @@ ai-interview-lab-main/
 
 ### `POST /api/plan`（需登录）
 
-根据岗位和完整面试对话生成个性化提升方案。
+根据岗位和完整面试对话生成个性化提升方案。`resumeText` 可选，用于补充更贴合候选人经历的学习建议，不改变面试评分。
 
 请求示例：
 
 ```json
 {
   "position": "Python数据工程师",
+  "resumeText": "……",
   "messages": [
     { "role": "assistant", "content": "请说明 ETL 的基本流程。" },
     { "role": "user", "content": "先抽取数据，再做清洗转换，最后加载到目标库。" }
@@ -381,12 +478,13 @@ ai-interview-lab-main/
 ## 数据存储说明
 
 - 用户账号与会话保存在 MySQL 的 `users`、`auth_sessions` 表中。
+- 当前简历的文件保存在 `backend/uploads/resumes/`，数据库 `resumes` 表只保存文件名、私有存储路径、MIME 类型、文件大小、解析文本和当前标记。
 - 面试对话、报告、提升方案、当前步骤仍保存在 React 内存状态中；刷新页面后会保持登录，但面试现场会回到岗位选择页，未完成的对话不会恢复。
+- 本轮使用的简历会在进入面试时固定为当前页面内存中的快照，随面试对话、报告和提升方案请求发送；刷新页面后需要重新读取并选择简历。
 - 笔记富文本保存在 localStorage 的 `interview-notes-html` 键中。
 - 排行榜记录保存在 localStorage 的 `interview-leaderboard` 键中。
 - 排行榜每场成绩包含昵称、岗位、综合得分和日期。
 - 笔记内容会在浏览器端保存，不会上传到服务端。
-- `resumes` 表已预留，但本阶段尚未提供简历上传和解析接口。
 
 ## 说明与限制
 
@@ -394,7 +492,10 @@ ai-interview-lab-main/
 - `testuser` / `TestPass123!` 是通过 `npm run db:seed-test` 创建的本地演示账号，仅用于本地验证，部署前应删除或改密。
 - 注册后的昵称即登录账号，当前版本不支持修改昵称和找回密码。
 - 微信登录、QQ 登录、忘记密码按钮仍为演示提示，尚未接入第三方服务。
-- 尚未实现简历上传、题库/RAG 和面试记录入库，这些属于后续阶段。
+- 简历目前支持图片、`.doc`/`.docx`、PDF 的解析，以及手动录入和修改文字；每个用户只保留一份当前简历，上传新简历或保存手动文本会替换旧内容，不保留历史版本。
+- 图片和扫描版 PDF 依赖 OCR，识别速度、准确率受图片清晰度和排版影响；扫描版 PDF 目前只对前 3 页做 OCR，加密或损坏的文档无法解析，也可以改用手动录入。
+- 简历文件保存在本机文件系统，未实现病毒扫描、对象存储或多机共享；公开部署时应补充安全扫描、访问控制和备份策略。
+- 尚未实现题库/RAG 和面试记录入库，这些属于后续阶段。
 - 排行榜和笔记仅保存在当前浏览器；多人使用同一浏览器时会共享这些本地数据。
 - 语音识别依赖浏览器实现，部分浏览器可能不支持，建议使用 Chrome 或 Edge。
 - 单题语音识别依赖网络服务，麦克风权限被拒绝或无网络时可能无法使用。

@@ -39,12 +39,19 @@ export default function ConfigStep({
   onConfirm,
   onBack,
   entering,
+  resumeName,
 }) {
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5">
         <p className="text-sm text-gray-500">已选择岗位</p>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">{position}</h1>
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-gray-50 px-4 py-3 text-sm">
+          <span className="shrink-0 text-gray-600">面试简历</span>
+          <span className="min-w-0 truncate font-medium text-gray-900">
+            {resumeName || "本轮未使用简历"}
+          </span>
+        </div>
 
         <div className="mt-8 space-y-5">
           <div>

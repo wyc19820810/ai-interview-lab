@@ -5,6 +5,8 @@ import {
   normalizeInterviewMessages,
   validateInterviewMessages,
 } from "../lib/messages";
+import { buildResumeReference } from "../lib/resume-context";
+import { normalizeResumeContext } from "../../shared/resume-config";
 
 export async function POST(request) {
   const auth = await requireUser();
@@ -21,7 +23,8 @@ export async function POST(request) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  const { position, difficulty, stressMode, brainTeaser, messages } = body || {};
+  const { position, difficulty, stressMode, brainTeaser, messages, resumeText } =
+    body || {};
 
   if (!POSITION_VALUES.includes(position)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
@@ -33,6 +36,12 @@ export async function POST(request) {
 
   if (messageError) {
     return Response.json({ error: messageError }, { status: 400 });
+  }
+
+  const resume = normalizeResumeContext(resumeText);
+
+  if (!resume.ok) {
+    return Response.json({ error: resume.error }, { status: 400 });
   }
 
   const candidateName = auth.user.nickname;
@@ -54,6 +63,7 @@ export async function POST(request) {
     `当前面试难度为「${difficultyOption.value}」：${difficultyOption.rule}`,
     toneRule,
     brainTeaserRule,
+    ...buildResumeReference(resume.text, "interview"),
     "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
     "之后根据候选人的每次回答先简短评价，再进行追问。每次只问一个问题，不要一次提出多个问题。",
     "全程使用中文，围绕岗位相关技能提问，并根据完整对话历史保持上下文连贯。",

@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 为下一步“简历上传与个性化出题”预留的数据表，本阶段暂不提供上传接口。
+-- 用户当前简历：只保存文件元数据和解析文本，原始文件保存在 backend/uploads/resumes/。
 CREATE TABLE IF NOT EXISTS resumes (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,

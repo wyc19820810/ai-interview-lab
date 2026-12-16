@@ -13,12 +13,16 @@
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "bcryptjs": "^3.0.3",
+    "mammoth": "^1.13.1",
     "mysql2": "^3.27.0",
     "next": "latest",
+    "pdf-parse": "^2.4.5",
     "react": "latest",
     "react-dom": "latest",
     "react-quill-new": "^3.8.3",
     "recharts": "^3.11.3",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "tesseract.js": "^7.0.0",
+    "word-extractor": "^1.0.4"
   }
 }

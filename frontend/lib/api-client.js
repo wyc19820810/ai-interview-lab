@@ -14,14 +14,23 @@ export async function requestJson(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    const isFormData =
+      typeof FormData !== "undefined" && body instanceof FormData;
     let response;
 
     try {
       response = await fetch(url, {
         method,
         headers:
-          body === undefined ? undefined : { "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+          body === undefined || isFormData
+            ? undefined
+            : { "Content-Type": "application/json" },
+        body:
+          body === undefined
+            ? undefined
+            : isFormData
+              ? body
+              : JSON.stringify(body),
         cache,
         signal: controller.signal,
       });

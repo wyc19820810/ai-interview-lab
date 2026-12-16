@@ -9,6 +9,8 @@ import {
   normalizeInterviewMessages,
   validateInterviewMessages,
 } from "../lib/messages";
+import { buildResumeReference } from "../lib/resume-context";
+import { normalizeResumeContext } from "../../shared/resume-config";
 
 function clampScore(value) {
   const score = Number(value);
@@ -51,7 +53,7 @@ export async function POST(request) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  const { position, messages } = body || {};
+  const { position, messages, resumeText } = body || {};
 
   if (!POSITION_VALUES.includes(position)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
@@ -63,6 +65,12 @@ export async function POST(request) {
 
   if (messageError) {
     return Response.json({ error: messageError }, { status: 400 });
+  }
+
+  const resume = normalizeResumeContext(resumeText);
+
+  if (!resume.ok) {
+    return Response.json({ error: resume.error }, { status: 400 });
   }
 
   const history = normalizeInterviewMessages(messages);
@@ -79,6 +87,7 @@ export async function POST(request) {
     scoreGuide,
     `totalScore 为综合得分，按 ${weightGuide} 计算，结果保留 1 位小数。`,
     "feedback 为一段详细、具体、可执行的中文改进建议，结合候选人的真实回答，指出优点、不足和下一步提升方向。",
+    ...buildResumeReference(resume.text, "report"),
     "严格只返回一个 JSON 对象，不要输出任何解释文字，不要使用 markdown 代码块。",
     'JSON 结构必须是：{"knowledge": 数字, "experience": 数字, "communication": 数字, "logic": 数字, "match": 数字, "totalScore": 数字, "feedback": "字符串"}',
   ].join("\n");

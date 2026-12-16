@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import WelcomeStep from "../components/WelcomeStep";
 import LoginStep from "../components/LoginStep";
+import ResumeStep from "../components/ResumeStep";
 import PositionStep from "../components/PositionStep";
 import ConfigStep from "../components/ConfigStep";
 import InterviewStep from "../components/InterviewStep";
@@ -42,6 +43,20 @@ function StepLoading() {
   );
 }
 
+const STEPS = Object.freeze({
+  WELCOME: 0,
+  LOGIN: 1,
+  RESUME: 2,
+  POSITION: 3,
+  CONFIG: 4,
+  INTERVIEW: 5,
+  REPORT_LANDING: 6,
+  REPORT: 7,
+  NEXT_ACTIONS: 8,
+  NOTES: 9,
+  LEADERBOARD: 10,
+});
+
 function createInterviewId() {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
@@ -50,7 +65,7 @@ function createInterviewId() {
 }
 
 export default function Home() {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(STEPS.WELCOME);
   const [nickname, setNickname] = useState("");
   const [authLoading, setAuthLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -67,6 +82,7 @@ export default function Home() {
   const [report, setReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [interviewId, setInterviewId] = useState("");
+  const [resumeSnapshot, setResumeSnapshot] = useState(null);
 
   // 面试后流程
   const [reportTab, setReportTab] = useState(null); // "report" | "plan"
@@ -93,7 +109,7 @@ export default function Home() {
 
         if (active && data?.user?.nickname) {
           setNickname(data.user.nickname);
-          setStep(2);
+          setStep(STEPS.RESUME);
         }
       } catch (error) {
         // 未登录（401）或网络异常时退回访客状态
@@ -141,18 +157,21 @@ export default function Home() {
     return { difficulty, stressMode, brainTeaser };
   }
 
-  // 品牌首页「开始」进入登录；已有登录会话时直接进入岗位或配置步骤
+  // 品牌首页「开始」进入登录；已有登录会话时先进入简历步骤
   function handleStart(selectedPosition) {
     if (selectedPosition) {
       setPosition(selectedPosition);
+    } else {
+      setPosition("");
     }
+    setResumeSnapshot(null);
 
     if (!nickname) {
-      setStep(1);
+      setStep(STEPS.LOGIN);
       return;
     }
 
-    setStep(selectedPosition ? 3 : 2);
+    setStep(STEPS.RESUME);
   }
 
   function handleLogin(user) {
@@ -164,7 +183,8 @@ export default function Home() {
 
     setNickname(name);
     setLogoutError("");
-    setStep(position ? 3 : 2);
+    setResumeSnapshot(null);
+    setStep(STEPS.RESUME);
   }
 
   async function handleLogout() {
@@ -195,13 +215,35 @@ export default function Home() {
     setDifficulty("中");
     setStressMode(false);
     setBrainTeaser(false);
-    setStep(1);
+    setResumeSnapshot(null);
+    setStep(STEPS.LOGIN);
     setLoggingOut(false);
   }
 
   function handleSelectPosition(selected) {
     setPosition(selected);
-    setStep(3);
+    setStep(STEPS.CONFIG);
+  }
+
+  function goAfterResume(snapshot) {
+    setResumeSnapshot(snapshot);
+    setStep(position ? STEPS.CONFIG : STEPS.POSITION);
+  }
+
+  function handleResumeUse(resume) {
+    if (!resume?.text) {
+      return;
+    }
+
+    goAfterResume({
+      id: resume.id,
+      originalName: resume.originalName,
+      text: resume.text,
+    });
+  }
+
+  function handleResumeSkip() {
+    goAfterResume(null);
   }
 
   function resetSession() {
@@ -225,13 +267,18 @@ export default function Home() {
 
     const config = currentConfig();
 
-    setStep(4);
+    setStep(STEPS.INTERVIEW);
     resetSession();
     setInterviewId(createInterviewId());
     setLoading(true);
 
     try {
-      const firstMessage = await requestInterviewer(position, [], config);
+      const firstMessage = await requestInterviewer(
+        position,
+        [],
+        config,
+        resumeSnapshot?.text || ""
+      );
       setMessages([firstMessage]);
     } catch (requestError) {
       setError(requestError.message);
@@ -258,7 +305,8 @@ export default function Home() {
       const aiMessage = await requestInterviewer(
         position,
         nextMessages,
-        currentConfig()
+        currentConfig(),
+        resumeSnapshot?.text || ""
       );
       setMessages([...nextMessages, aiMessage]);
     } catch (requestError) {
@@ -268,7 +316,7 @@ export default function Home() {
     }
   }
 
-  // 结束面试：生成报告后进入 Step 5（手动点击 / 超时 / 答完 都走这里）
+  // 结束面试：生成报告后进入报告导航页（手动点击 / 超时 / 答完 都走这里）
   async function handleEndInterview() {
     if (loading || reportLoading || messages.length === 0) {
       return;
@@ -278,7 +326,11 @@ export default function Home() {
     setError("");
 
     try {
-      const result = await requestReport(position, messages);
+      const result = await requestReport(
+        position,
+        messages,
+        resumeSnapshot?.text || ""
+      );
       setReport(result);
 
       // 把本轮成绩写入本地排行榜（暂无数据库，先存 localStorage）
@@ -300,7 +352,7 @@ export default function Home() {
       }
 
       setReportTab(null);
-      setStep(5);
+      setStep(STEPS.REPORT_LANDING);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -308,7 +360,7 @@ export default function Home() {
     }
   }
 
-  // 懒加载个性化提升方案（仅在 Step 6 打开方案 Tab 时调用）
+  // 懒加载个性化提升方案（仅在打开方案 Tab 时调用）
   async function handleLoadPlan() {
     if (improvementPlan || planLoading || messages.length === 0) {
       return;
@@ -318,7 +370,11 @@ export default function Home() {
     setPlanError("");
 
     try {
-      const data = await requestPlan(position, messages);
+      const data = await requestPlan(
+        position,
+        messages,
+        resumeSnapshot?.text || ""
+      );
       setImprovementPlan(data.plan);
     } catch (requestError) {
       setPlanError(requestError.message);
@@ -329,18 +385,20 @@ export default function Home() {
 
   function goToReport(tab) {
     setReportTab(tab);
-    setStep(6);
+    setStep(STEPS.REPORT);
   }
 
-  // 再来一次：清空本轮对话与产物，回到选岗；全局笔记保留
+  // 再来一次：清空本轮对话与产物，重新选择本轮使用的简历；全局笔记保留
   function restartInterview() {
     resetSession();
-    setStep(2);
+    setPosition("");
+    setResumeSnapshot(null);
+    setStep(STEPS.RESUME);
   }
 
   function backToConfig() {
     resetSession();
-    setStep(3);
+    setStep(STEPS.CONFIG);
   }
 
   function handleAddNote(note) {
@@ -395,19 +453,38 @@ export default function Home() {
     );
   }
 
-  if (step === 0) {
+  if (step === STEPS.WELCOME) {
     return <WelcomeStep onStart={handleStart} />;
   }
 
-  if (step === 1) {
-    return <LoginStep onLogin={handleLogin} onBack={() => setStep(0)} />;
+  if (step === STEPS.LOGIN) {
+    return (
+      <LoginStep onLogin={handleLogin} onBack={() => setStep(STEPS.WELCOME)} />
+    );
   }
 
-  if (step === 2) {
+  if (step === STEPS.RESUME) {
+    return (
+      <ResumeStep
+        nickname={nickname}
+        onUse={handleResumeUse}
+        onSkip={handleResumeSkip}
+        onLogout={handleLogout}
+        loggingOut={loggingOut}
+        logoutError={logoutError}
+      />
+    );
+  }
+
+  if (step === STEPS.POSITION) {
     return (
       <PositionStep
         onSelect={handleSelectPosition}
-        onBack={() => setStep(nickname ? 0 : 1)}
+        onBack={() => {
+          setPosition("");
+          setResumeSnapshot(null);
+          setStep(STEPS.RESUME);
+        }}
         nickname={nickname}
         onLogout={handleLogout}
         loggingOut={loggingOut}
@@ -416,7 +493,7 @@ export default function Home() {
     );
   }
 
-  if (step === 3) {
+  if (step === STEPS.CONFIG) {
     return (
       <ConfigStep
         position={position}
@@ -427,23 +504,24 @@ export default function Home() {
         brainTeaser={brainTeaser}
         setBrainTeaser={setBrainTeaser}
         onConfirm={handleEnterInterview}
-        onBack={() => setStep(2)}
+        onBack={() => setStep(STEPS.POSITION)}
         entering={loading}
+        resumeName={resumeSnapshot?.originalName || ""}
       />
     );
   }
 
-  if (step === 5) {
+  if (step === STEPS.REPORT_LANDING) {
     return (
       <ReportLandingStep
         onViewReport={() => goToReport("report")}
         onViewPlan={() => goToReport("plan")}
-        onSkip={() => setStep(7)}
+        onSkip={() => setStep(STEPS.NEXT_ACTIONS)}
       />
     );
   }
 
-  if (step === 6) {
+  if (step === STEPS.REPORT) {
     return (
       <ReportStep
         report={report}
@@ -452,37 +530,37 @@ export default function Home() {
         planLoading={planLoading}
         planError={planError}
         onLoadPlan={handleLoadPlan}
-        onBack={() => setStep(5)}
-        onNext={() => setStep(7)}
+        onBack={() => setStep(STEPS.REPORT_LANDING)}
+        onNext={() => setStep(STEPS.NEXT_ACTIONS)}
       />
     );
   }
 
-  if (step === 7) {
+  if (step === STEPS.NEXT_ACTIONS) {
     return (
       <NextActionsStep
-        onViewLeaderboard={() => setStep(9)}
+        onViewLeaderboard={() => setStep(STEPS.LEADERBOARD)}
         onRestart={restartInterview}
-        onOpenNotes={() => setStep(8)}
+        onOpenNotes={() => setStep(STEPS.NOTES)}
       />
     );
   }
 
-  if (step === 8) {
+  if (step === STEPS.NOTES) {
     return (
       <NotesStep
         value={notesHtml}
         onSave={handleSaveNotes}
-        onBack={() => setStep(7)}
+        onBack={() => setStep(STEPS.NEXT_ACTIONS)}
       />
     );
   }
 
-  if (step === 9) {
-    return <LeaderboardStep onBack={() => setStep(7)} />;
+  if (step === STEPS.LEADERBOARD) {
+    return <LeaderboardStep onBack={() => setStep(STEPS.NEXT_ACTIONS)} />;
   }
 
-  // step === 4（面试间）
+  // step === STEPS.INTERVIEW（面试间）
   return (
     <InterviewStep
       nickname={nickname}
