@@ -1,12 +1,12 @@
-# ai-interview-lab
-
-```markdown
 # AI 模拟面试与能力提升平台
 
 一个基于 Next.js 的 AI 模拟面试 Web 应用。用户可以选择目标岗位、配置面试难度与模式，与 AI 面试官进行文字或语音对话，面试结束后获得多维评分报告、个性化提升方案，并可使用星标笔记和本地排行榜。
 
+当前版本已经接入 MySQL 数据层和真实登录鉴权：账号、密码哈希与登录会话保存在 MySQL 中，通过 httpOnly Cookie 维持会话；未登录时无法调用面试官对话、评分报告和提升方案接口。
+
 ## 功能特性
 
+- **真实账号体系**：支持注册、登录、退出和刷新后恢复登录状态。
 - **岗位选择**：支持 Web 前端工程师、Python 数据工程师两个岗位。
 - **面试配置**：可选择低/中/高难度，开启压力面或脑洞题模式。
 - **文字面试**：以聊天形式与 AI 面试官多轮对话。
@@ -25,13 +25,16 @@
 - **框架**：Next.js（App Router）
 - **UI**：React、Tailwind CSS 4
 - **AI 模型**：DeepSeek Chat
+- **数据库**：MySQL 8（utf8mb4）+ mysql2
+- **认证**：bcryptjs 密码哈希 + 服务端会话 + httpOnly Cookie
 - **图表**：Recharts 雷达图
 - **富文本编辑器**：react-quill-new
 - **语音能力**：浏览器 Web Speech API（SpeechSynthesis + SpeechRecognition）
 
 ## 运行要求
 
-- 建议使用较新的 Node.js LTS 版本。
+- 建议使用较新的 Node.js LTS 版本（`db:init` 使用 Node 的 `--env-file` 参数）。
+- 需要 MySQL 8 或更高版本，数据库字符集使用 `utf8mb4`。
 - 需要可用的 DeepSeek API Key。
 - 语音面试建议使用 Chrome 或 Edge 浏览器，并允许麦克风权限。
 
@@ -43,17 +46,36 @@
 npm install
 ```
 
-### 2. 配置环境变量
+### 2. 准备 MySQL 数据库
 
-在项目根目录创建 `.env.local`，写入：
+确保本机 MySQL 服务已经启动。`npm run db:init` 会尝试自动创建数据库和表；如果使用的 MySQL 账号没有建库权限，可以先用管理员账号手动创建：
 
-```env
-DEEPSEEK_API_KEY=你的 DeepSeek API Key
+```sql
+CREATE DATABASE ai_interview CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-`DEEPSEEK_API_KEY` 仅在服务端接口中使用，不会暴露到浏览器端。
+### 3. 配置环境变量
 
-### 3. 启动开发服务
+必须将 `.env.example` 复制为 `.env.local`，只在 `.env.local` 中填写真实配置；只修改 `.env.example` 不会生效，也不要把真实 API Key 或数据库密码提交到仓库：
+
+```env
+DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
+DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
+```
+
+- `DEEPSEEK_API_KEY` 仅在服务端接口中使用，不会暴露到浏览器端。
+- `DATABASE_URL` 中如果密码包含 `@`、`:`、`/`、`#` 等特殊字符，需要先做 URL 编码。
+- 本地使用 `npm run start` 走 HTTP 访问时，如果登录后状态没有保持，请在 `.env.local` 中临时设置 `COOKIE_SECURE=false`；通过 HTTPS 部署时应删除该项或设为 `true`。
+
+### 4. 初始化数据库
+
+```bash
+npm run db:init
+```
+
+该命令会依次执行 `sql/*.sql`，创建 `users`、`auth_sessions`，并为后续简历功能预留 `resumes` 表。
+
+### 5. 启动开发服务
 
 ```bash
 npm run dev
@@ -61,7 +83,7 @@ npm run dev
 
 打开浏览器访问 [http://localhost:3000](http://localhost:3000)。
 
-### 4. 生产构建
+### 6. 生产构建
 
 ```bash
 npm run build
@@ -75,12 +97,43 @@ npm run start
 | `npm run dev` | 启动开发服务器 |
 | `npm run build` | 构建生产版本 |
 | `npm run start` | 启动生产服务器 |
+| `npm run db:init` | 读取 `.env.local` 并在 MySQL 中创建数据库、表结构 |
+| `npm run db:seed-test` | 读取 `.env.local`，创建或重置本地演示测试账号 `testuser` |
+| `npm run test:auth` | 对已启动的服务执行登录/鉴权冒烟测试（默认 `http://127.0.0.1:3000`，可用 `BASE_URL` 覆盖） |
+
+### 验证鉴权接口
+
+先启动开发或生产服务，再在另一个终端运行：
+
+```bash
+npm run test:auth
+```
+
+脚本会验证未登录拦截、注册、登录、Cookie 属性、`/api/auth/me`、退出登录和会话失效等关键路径。脚本会在数据库中创建测试账号，建议连接独立的测试数据库运行；如需测试不同端口，可设置 `BASE_URL`，例如 PowerShell：`$env:BASE_URL="http://127.0.0.1:3100"; npm run test:auth`。
+
+### 本地演示测试账号（仅限本地验证）
+
+如果只是想在本地直接登录体验，而不经过注册，请先配置 `.env.local` 并执行 `npm run db:init`，然后运行：
+
+```bash
+npm run db:seed-test
+```
+
+该命令会在当前数据库中创建或重置固定测试账号：
+
+| 登录昵称 | 密码 |
+| --- | --- |
+| `testuser` | `TestPass123!` |
+
+- 这个账号只用于本地开发和演示，部署到公开环境前应删除或修改密码。
+- 如果登录时提示“昵称或密码错误”，请确认已运行 `npm run db:seed-test`，并且 `.env.local` 中的 `DATABASE_URL` 与初始化时指向同一个数据库。
+- `npm run test:auth` 每次会随机生成一个新昵称，不使用这里的固定账号。
 
 ## 使用流程
 
 1. **首页**：点击“开始”，或直接选择岗位进入。
-2. **登录/注册**：输入昵称和密码。当前为演示模式，不会校验或保存真实账号。
-3. **选择岗位**：选择 Web 前端工程师或 Python 数据工程师。
+2. **登录/注册**：输入昵称和密码，服务端校验后创建真实账号并自动登录。勾选“记住我”时会保持 30 天登录，否则会话默认有效 1 天。
+3. **选择岗位**：选择 Web 前端工程师或 Python 数据工程师；登录后页面顶部会显示当前昵称和“退出登录”入口。
 4. **配置面试**：设置难度、压力面、脑洞题。
 5. **进入面试间**：
    - 可选择“静音模式（文字）”进行文字对话；
@@ -108,47 +161,117 @@ npm run start
 ai-interview-lab-main/
 ├── app/
 │   ├── api/
-│   │   ├── chat/route.js        # 面试官对话接口
-│   │   ├── plan/route.js        # 个性化提升方案接口
-│   │   └── report/route.js      # 面试评分报告接口
+│   │   ├── auth/
+│   │   │   ├── register/route.js  # 注册并创建会话
+│   │   │   ├── login/route.js     # 登录并创建会话
+│   │   │   ├── logout/route.js    # 销毁会话并清除 Cookie
+│   │   │   └── me/route.js        # 获取当前登录用户
+│   │   ├── chat/route.js          # 面试官对话接口（需登录）
+│   │   ├── plan/route.js          # 个性化提升方案接口（需登录）
+│   │   └── report/route.js        # 面试评分报告接口（需登录）
 │   ├── components/
-│   │   ├── WelcomeStep.js       # 首页欢迎页
-│   │   ├── LoginStep.js         # 登录/注册演示页
-│   │   ├── PositionStep.js      # 岗位选择页
-│   │   ├── ConfigStep.js        # 面试配置页
-│   │   ├── InterviewStep.js     # 面试间
-│   │   ├── InterviewerAvatar.js # 面试官头像
-│   │   ├── ReportLandingStep.js # 面试结束页
-│   │   ├── ReportStep.js        # 报告/方案切换页
-│   │   ├── ReportView.js        # 报告雷达图和评分展示
-│   │   ├── NextActionsStep.js   # 面试后操作页
-│   │   ├── NotesStep.js         # 笔记页
-│   │   ├── RichTextEditor.js    # 富文本编辑器封装
-│   │   └── LeaderboardStep.js   # 排行榜页
+│   │   ├── WelcomeStep.js         # 首页欢迎页
+│   │   ├── LoginStep.js           # 真实登录/注册页
+│   │   ├── PositionStep.js        # 岗位选择页与账号入口
+│   │   ├── ConfigStep.js          # 面试配置页
+│   │   ├── InterviewStep.js       # 面试间
+│   │   ├── InterviewerAvatar.js   # 面试官头像
+│   │   ├── ReportLandingStep.js   # 面试结束页
+│   │   ├── ReportStep.js          # 报告/方案切换页
+│   │   ├── ReportView.js          # 报告雷达图和评分展示
+│   │   ├── NextActionsStep.js     # 面试后操作页
+│   │   ├── NotesStep.js           # 笔记页
+│   │   ├── RichTextEditor.js      # 富文本编辑器封装
+│   │   └── LeaderboardStep.js     # 排行榜页
 │   ├── hooks/
-│   │   └── useSpeech.js         # 语音朗读与语音识别 Hook
-│   ├── globals.css              # 全局与自定义样式
-│   ├── layout.js                # 根布局
-│   └── page.js                  # 主流程与状态管理
+│   │   └── useSpeech.js           # 语音朗读与语音识别 Hook
+│   ├── globals.css                # 全局与自定义样式
+│   ├── layout.js                  # 根布局
+│   └── page.js                    # 主流程、登录恢复与状态管理
+├── lib/
+│   ├── auth.js                    # 密码校验、会话与 Cookie 工具
+│   └── db.js                      # MySQL 连接池
+├── scripts/
+│   ├── init-db.js                 # 数据库初始化脚本
+│   ├── seed-test-user.mjs         # 创建/重置本地演示测试账号
+│   └── test-auth.mjs              # 登录鉴权冒烟测试（需服务已启动）
+├── sql/
+│   └── 001_init.sql               # 用户、会话与简历预留表结构
 ├── AGENTS.md
+├── .env.example
 ├── package.json
 ├── package-lock.json
 ├── postcss.config.mjs
 └── README.md
 ```
 
+## 数据库设计
+
+| 表 | 作用 | 关键字段 |
+| --- | --- | --- |
+| `users` | 用户账号 | `username` 唯一、`password_hash`、创建/更新时间 |
+| `auth_sessions` | 服务端登录会话 | `user_id`、`token_hash` 唯一、`expires_at` |
+| `resumes` | 下一步简历功能预留 | 用户、文件名、私有存储路径、解析文本、当前简历标记 |
+
+- 密码使用 bcrypt（cost 10）哈希后保存，数据库不保存明文密码。
+- 会话使用 32 字节随机令牌；数据库只保存令牌的 SHA-256 摘要。
+- 会话默认有效期 1 天，勾选“记住我”后有效期 30 天。
+- `auth_sessions.expires_at` 过期后，查询当前用户会返回未登录。
+
 ## API 说明
 
-### `POST /api/chat`
+所有业务接口均返回 JSON。未登录访问受保护接口会返回 HTTP `401`。
 
-根据面试配置和对话历史生成 AI 面试官回复。
+### 认证接口
+
+#### `POST /api/auth/register`
+
+请求体：
+
+```json
+{
+  "nickname": "面试练习生",
+  "password": "至少6位密码",
+  "remember": true
+}
+```
+
+成功返回 `201`：
+
+```json
+{
+  "user": {
+    "id": 1,
+    "nickname": "面试练习生"
+  }
+}
+```
+
+昵称长度为 2–20 个字符；密码至少 6 个字符且不超过 bcrypt 的 72 字节限制。昵称已存在时返回 `409`。
+
+#### `POST /api/auth/login`
+
+请求体与注册相同。昵称或密码错误时统一返回 `401` 和“昵称或密码错误。”。
+
+#### `POST /api/auth/logout`
+
+删除当前会话并清除 Cookie，返回 `200`。
+
+#### `GET /api/auth/me`
+
+返回当前登录用户；未登录返回 `401`。前端在页面加载时调用该接口恢复登录状态。
+
+登录 Cookie 名为 `ai_interview_session`，具有 `httpOnly`、`SameSite=Lax`、`Path=/` 属性；生产环境默认使用 `Secure`。
+
+### `POST /api/chat`（需登录）
+
+根据面试配置和对话历史生成 AI 面试官回复。候选人昵称直接取自当前登录用户，不再接受请求体中的昵称。
 
 请求示例：
 
 ```json
 {
   "position": "Web前端工程师",
-  "nickname": "候选人",
   "difficulty": "中",
   "stressMode": false,
   "brainTeaser": false,
@@ -166,7 +289,7 @@ ai-interview-lab-main/
 }
 ```
 
-### `POST /api/report`
+### `POST /api/report`（需登录）
 
 根据完整面试对话生成五维评分报告。
 
@@ -202,7 +325,7 @@ ai-interview-lab-main/
 - 逻辑思维：15%
 - 岗位适配度：10%
 
-### `POST /api/plan`
+### `POST /api/plan`（需登录）
 
 根据岗位和完整面试对话生成个性化提升方案。
 
@@ -228,19 +351,23 @@ ai-interview-lab-main/
 
 ## 数据存储说明
 
-- 面试对话、报告、提升方案、当前步骤保存在 React 内存状态中，刷新页面后会丢失。
+- 用户账号与会话保存在 MySQL 的 `users`、`auth_sessions` 表中。
+- 面试对话、报告、提升方案、当前步骤仍保存在 React 内存状态中；刷新页面后会保持登录，但面试现场会回到岗位选择页，未完成的对话不会恢复。
 - 笔记富文本保存在 localStorage 的 `interview-notes-html` 键中。
 - 排行榜记录保存在 localStorage 的 `interview-leaderboard` 键中。
 - 排行榜每场成绩包含昵称、岗位、综合得分和日期。
 - 笔记内容会在浏览器端保存，不会上传到服务端。
+- `resumes` 表已预留，但本阶段尚未提供简历上传和解析接口。
 
 ## 说明与限制
 
-- 当前登录/注册为演示功能，仅校验前端输入；密码不会发送到服务端，也不会创建真实账号。
-- 微信登录、QQ 登录、忘记密码按钮均为演示提示，尚未接入第三方服务。
-- 项目目前没有数据库，排行榜和笔记仅保存在当前浏览器。
+- 登录/注册现在由服务端校验并写入 MySQL，不再是与后端无关的演示逻辑。
+- `testuser` / `TestPass123!` 是通过 `npm run db:seed-test` 创建的本地演示账号，仅用于本地验证，部署前应删除或改密。
+- 注册后的昵称即登录账号，当前版本不支持修改昵称和找回密码。
+- 微信登录、QQ 登录、忘记密码按钮仍为演示提示，尚未接入第三方服务。
+- 尚未实现简历上传、题库/RAG 和面试记录入库，这些属于后续阶段。
+- 排行榜和笔记仅保存在当前浏览器；多人使用同一浏览器时会共享这些本地数据。
 - 语音识别依赖浏览器实现，部分浏览器可能不支持，建议使用 Chrome 或 Edge。
 - 单题语音识别依赖网络服务，麦克风权限被拒绝或无网络时可能无法使用。
 - 面试结束后不会自动保存报告、提升方案或对话记录。
 - 如需更换岗位、难度或模型，需要修改对应接口和组件中的配置。
-```

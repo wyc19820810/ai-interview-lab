@@ -1,6 +1,14 @@
+import { requireUser } from "../../../lib/auth";
+
 const POSITIONS = ["Web前端工程师", "Python数据工程师"];
 
 export async function POST(request) {
+  const auth = await requireUser();
+
+  if (auth.response) {
+    return auth.response;
+  }
+
   const apiKey = process.env.DEEPSEEK_API_KEY;
 
   if (!apiKey) {

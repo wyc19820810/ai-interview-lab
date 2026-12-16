@@ -10,23 +10,45 @@ export default function LoginStep({ onLogin, onBack }) {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
   const [hint, setHint] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function switchMode(next) {
+    if (submitting) {
+      return;
+    }
+
     setMode(next);
     setError("");
     setHint("");
     setConfirmPassword("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!nickname.trim()) {
-      setError("请输入昵称");
+    if (submitting) {
       return;
     }
-    if (!password.trim()) {
+
+    const trimmedNickname = nickname.trim();
+
+    if (
+      Array.from(trimmedNickname).length < 2 ||
+      Array.from(trimmedNickname).length > 20
+    ) {
+      setError("昵称长度需为 2–20 个字符。");
+      return;
+    }
+    if (!password) {
       setError("请输入密码");
+      return;
+    }
+    if (Array.from(password).length < 6) {
+      setError("密码至少需要 6 个字符。");
+      return;
+    }
+    if (new TextEncoder().encode(password).length > 72) {
+      setError("密码过长，请控制在 72 个字节以内。");
       return;
     }
     if (mode === "register" && confirmPassword !== password) {
@@ -35,7 +57,45 @@ export default function LoginStep({ onLogin, onBack }) {
     }
 
     setError("");
-    onLogin(nickname.trim());
+    setHint("");
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(`/api/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nickname: trimmedNickname,
+          password,
+          remember,
+        }),
+        cache: "no-store",
+      });
+
+      let data = null;
+
+      try {
+        data = await response.json();
+      } catch (parseError) {
+        // 服务端返回了非 JSON 响应，下面按通用错误处理
+      }
+
+      if (!response.ok) {
+        setError(data?.error || "操作失败，请稍后再试。");
+        return;
+      }
+
+      if (!data?.user?.nickname) {
+        setError("服务端返回的登录信息不完整，请重试。");
+        return;
+      }
+
+      onLogin(data.user);
+    } catch (requestError) {
+      setError("网络错误，请确认服务已启动后重试。");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function showHint(text) {
@@ -63,7 +123,8 @@ export default function LoginStep({ onLogin, onBack }) {
             role="tab"
             aria-selected={mode === "login"}
             onClick={() => switchMode("login")}
-            className={`flex-1 rounded-full py-2 text-sm font-medium transition ${
+            disabled={submitting}
+            className={`flex-1 rounded-full py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
               mode === "login" ? "bg-black text-white" : "text-gray-500 hover:text-black"
             }`}
           >
@@ -74,7 +135,8 @@ export default function LoginStep({ onLogin, onBack }) {
             role="tab"
             aria-selected={mode === "register"}
             onClick={() => switchMode("register")}
-            className={`flex-1 rounded-full py-2 text-sm font-medium transition ${
+            disabled={submitting}
+            className={`flex-1 rounded-full py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
               mode === "register" ? "bg-black text-white" : "text-gray-500 hover:text-black"
             }`}
           >
@@ -85,7 +147,7 @@ export default function LoginStep({ onLogin, onBack }) {
         <div className="mt-7 space-y-5">
           <div>
             <label htmlFor="nickname" className="mb-1.5 block text-sm font-medium text-gray-700">
-              昵称
+              昵称（登录账号）
             </label>
             <input
               id="nickname"
@@ -94,8 +156,11 @@ export default function LoginStep({ onLogin, onBack }) {
               onChange={(event) => setNickname(event.target.value)}
               placeholder="请输入昵称"
               className={inputClass}
-              autoComplete="off"
+              autoComplete="username"
             />
+            <p className="mt-1.5 text-xs text-gray-400">
+              2–20 个字符，将作为登录账号，注册后不可修改。
+            </p>
           </div>
 
           <div>
@@ -109,7 +174,7 @@ export default function LoginStep({ onLogin, onBack }) {
               onChange={(event) => setPassword(event.target.value)}
               placeholder="请输入密码"
               className={inputClass}
-              autoComplete="new-password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
           </div>
 
@@ -154,9 +219,16 @@ export default function LoginStep({ onLogin, onBack }) {
 
           <button
             type="submit"
-            className="w-full rounded-lg bg-black px-4 py-2.5 font-medium text-white transition hover:bg-gray-800"
+            disabled={submitting}
+            className="w-full rounded-lg bg-black px-4 py-2.5 font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {mode === "login" ? "登录并开始" : "注册并开始"}
+            {submitting
+              ? mode === "login"
+                ? "登录中…"
+                : "注册中…"
+              : mode === "login"
+                ? "登录并开始"
+                : "注册并开始"}
           </button>
         </div>
 

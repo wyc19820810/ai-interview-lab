@@ -60,7 +60,6 @@ async function requestInterviewer(position, messages, config) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         position,
-        nickname: config.nickname,
         difficulty: config.difficulty,
         stressMode: config.stressMode,
         brainTeaser: config.brainTeaser,
@@ -127,6 +126,8 @@ async function requestPlan(position, messages) {
 export default function Home() {
   const [step, setStep] = useState(0);
   const [nickname, setNickname] = useState("");
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [position, setPosition] = useState("");
   const [difficulty, setDifficulty] = useState("中");
   const [stressMode, setStressMode] = useState(false);
@@ -149,6 +150,40 @@ export default function Home() {
   const [notes, setNotes] = useState([]);
   // 富文本笔记正文（HTML），持久化到 localStorage
   const [notesHtml, setNotesHtml] = useState("");
+
+  // 页面刷新后向后端确认会话，保持真实登录状态
+  useEffect(() => {
+    let active = true;
+
+    async function restoreLogin() {
+      try {
+        const response = await fetch("/api/auth/me", { cache: "no-store" });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const data = await response.json();
+
+        if (active && data?.user?.nickname) {
+          setNickname(data.user.nickname);
+          setStep(2);
+        }
+      } catch (error) {
+        // 网络异常时退回访客状态
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+        }
+      }
+    }
+
+    restoreLogin();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 挂载时从 localStorage 恢复富文本笔记
   useEffect(() => {
@@ -175,17 +210,52 @@ export default function Home() {
     return { nickname, difficulty, stressMode, brainTeaser };
   }
 
-  // 品牌首页「开始」进入登录；岗位卡片记住岗位并跳过选岗步骤
+  // 品牌首页「开始」进入登录；已有登录会话时直接进入岗位或配置步骤
   function handleStart(selectedPosition) {
     if (selectedPosition) {
       setPosition(selectedPosition);
     }
-    setStep(1);
+
+    if (!nickname) {
+      setStep(1);
+      return;
+    }
+
+    setStep(selectedPosition ? 3 : 2);
   }
 
-  function handleLogin(name) {
+  function handleLogin(user) {
+    const name = user?.nickname;
+
+    if (!name) {
+      return;
+    }
+
     setNickname(name);
     setStep(position ? 3 : 2);
+  }
+
+  async function handleLogout() {
+    if (loggingOut) {
+      return;
+    }
+
+    setLoggingOut(true);
+
+    try {
+      await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
+    } catch (error) {
+      // 忽略网络失败，仍清理本地界面状态
+    } finally {
+      resetSession();
+      setNickname("");
+      setPosition("");
+      setDifficulty("中");
+      setStressMode(false);
+      setBrainTeaser(false);
+      setStep(1);
+      setLoggingOut(false);
+    }
   }
 
   function handleSelectPosition(selected) {
@@ -371,6 +441,14 @@ export default function Home() {
     setNotesHtml(typeof html === "string" ? html : "");
   }
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
+        <p className="text-sm text-gray-500">正在确认登录状态…</p>
+      </div>
+    );
+  }
+
   if (step === 0) {
     return <WelcomeStep onStart={handleStart} />;
   }
@@ -385,7 +463,15 @@ export default function Home() {
   }
 
   if (step === 2) {
-    return <PositionStep onSelect={handleSelectPosition} onBack={() => setStep(1)} />;
+    return (
+      <PositionStep
+        onSelect={handleSelectPosition}
+        onBack={() => setStep(nickname ? 0 : 1)}
+        nickname={nickname}
+        onLogout={handleLogout}
+        loggingOut={loggingOut}
+      />
+    );
   }
 
   if (step === 3) {

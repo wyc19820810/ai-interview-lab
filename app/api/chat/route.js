@@ -1,3 +1,5 @@
+import { requireUser } from "../../../lib/auth";
+
 const POSITIONS = ["Web前端工程师", "Python数据工程师"];
 const DIFFICULTIES = ["低", "中", "高"];
 
@@ -8,6 +10,12 @@ const DIFFICULTY_RULES = {
 };
 
 export async function POST(request) {
+  const auth = await requireUser();
+
+  if (auth.response) {
+    return auth.response;
+  }
+
   const apiKey = process.env.DEEPSEEK_API_KEY;
 
   if (!apiKey) {
@@ -18,7 +26,6 @@ export async function POST(request) {
   }
 
   let position;
-  let nickname;
   let difficulty;
   let stressMode;
   let brainTeaser;
@@ -27,7 +34,6 @@ export async function POST(request) {
   try {
     const body = await request.json();
     position = body.position;
-    nickname = body.nickname;
     difficulty = body.difficulty;
     stressMode = body.stressMode;
     brainTeaser = body.brainTeaser;
@@ -40,8 +46,7 @@ export async function POST(request) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
 
-  const candidateName =
-    typeof nickname === "string" && nickname.trim() ? nickname.trim() : "候选人";
+  const candidateName = auth.user.nickname;
   const level = DIFFICULTIES.includes(difficulty) ? difficulty : "中";
   const isStress = stressMode === true;
   const hasBrainTeaser = brainTeaser === true;

@@ -5,10 +5,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "db:init": "node --env-file=.env.local scripts/init-db.js",
+    "db:seed-test": "node --env-file=.env.local scripts/seed-test-user.mjs",
+    "test:auth": "node scripts/test-auth.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "bcryptjs": "^3.0.3",
+    "mysql2": "^3.27.0",
     "next": "latest",
     "react": "latest",
     "react-dom": "latest",
