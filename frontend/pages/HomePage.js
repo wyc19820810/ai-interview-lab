@@ -184,13 +184,9 @@ export default function Home() {
     return { difficulty, stressMode, brainTeaser };
   }
 
-  // 品牌首页「开始」进入登录；已有登录会话时先进入简历步骤
-  function handleStart(selectedPosition) {
-    if (selectedPosition) {
-      setPosition(selectedPosition);
-    } else {
-      setPosition("");
-    }
+  // 品牌首页「登录」进入登录页；已有登录会话时先进入简历步骤
+  function handleStart() {
+    setPosition("");
     setResumeSnapshot(null);
 
     if (!nickname) {
