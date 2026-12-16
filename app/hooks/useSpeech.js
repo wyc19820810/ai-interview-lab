@@ -7,6 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
  */
 const SILENCE_MS = 3000;
 
+function joinTranscript(parts) {
+  return parts.filter(Boolean).join(" ").trim();
+}
+
 /**
  * 浏览器 Web Speech API 封装：
  * - TTS：window.speechSynthesis 朗读（中文 zh-CN）
@@ -26,10 +30,17 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
   const recognitionRef = useRef(null);
   const answerTimerRef = useRef(null);
   const silenceTimerRef = useRef(null);
+  const restartTimerRef = useRef(null);
+  const answerDeadlineRef = useRef(0);
+  const answerActiveRef = useRef(false);
+  // 已提交给父组件的文本（跨一次识别实例）
+  const committedTranscriptRef = useRef("");
+  // 当前识别实例的 final（含 committed）与 interim
   const finalTranscriptRef = useRef("");
   const interimTranscriptRef = useRef("");
   const submittedRef = useRef(false);
   const manuallyStoppedRef = useRef(false);
+  const speakingVersionRef = useRef(0);
 
   const onFinalRef = useRef(onFinalResult);
   onFinalRef.current = onFinalResult;
@@ -52,8 +63,18 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
     }
   }, []);
 
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
+
   const getAccumulatedText = useCallback(() => {
-    return (finalTranscriptRef.current + " " + interimTranscriptRef.current).trim();
+    return joinTranscript([
+      finalTranscriptRef.current,
+      interimTranscriptRef.current,
+    ]);
   }, []);
 
   const stopRecognition = useCallback(() => {
@@ -75,8 +96,10 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
     (fallback) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
+      answerActiveRef.current = false;
       clearSilenceTimer();
       clearAnswerTimer();
+      clearRestartTimer();
       setAnswerRemaining(null);
       const text = getAccumulatedText();
       const toSend = text || fallback || "";
@@ -85,7 +108,7 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
         onFinalRef.current && onFinalRef.current(toSend.trim());
       }
     },
-    [clearAnswerTimer, clearSilenceTimer, getAccumulatedText]
+    [clearAnswerTimer, clearRestartTimer, clearSilenceTimer, getAccumulatedText]
   );
 
   /**
@@ -115,7 +138,11 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
   clearAnswerTimerRef.current = clearAnswerTimer;
   const clearSilenceTimerRef = useRef(clearSilenceTimer);
   clearSilenceTimerRef.current = clearSilenceTimer;
-  const startRef = useRef(null);
+  const clearRestartTimerRef = useRef(clearRestartTimer);
+  clearRestartTimerRef.current = clearRestartTimer;
+  const getAccumulatedTextRef = useRef(getAccumulatedText);
+  getAccumulatedTextRef.current = getAccumulatedText;
+  const beginRecognitionRef = useRef(null);
 
   /**
    * 答题倒计时到点：立刻强制停止录音，提交已识别文字或兜底文案，触发下一轮。
@@ -128,6 +155,167 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
     submitTranscript("（面试者思考超时，未作回答）");
     stopRecognition();
   }, [clearAnswerTimer, submitTranscript, stopRecognition]);
+
+  // 预加载中文语音（部分浏览器需要等 voiceschanged）
+  const pickChineseVoice = useCallback(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    const synth = window.speechSynthesis;
+    if (!synth) {
+      return null;
+    }
+    const voices = synth.getVoices() || [];
+    return (
+      voices.find((voice) => voice.lang === "zh-CN") ||
+      voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh")) ||
+      null
+    );
+  }, []);
+
+  const speak = useCallback(
+    (text) => {
+      if (typeof window === "undefined" || !window.speechSynthesis || !text) {
+        return;
+      }
+      const synth = window.speechSynthesis;
+      const version = speakingVersionRef.current + 1;
+      speakingVersionRef.current = version;
+      synth.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "zh-CN";
+      const voice = pickChineseVoice();
+      if (voice) {
+        utterance.voice = voice;
+      }
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+
+      utterance.onstart = () => {
+        if (version !== speakingVersionRef.current) return;
+        setSpeaking(true);
+        setStatus("面试官正在说话...");
+      };
+      utterance.onend = () => {
+        if (version !== speakingVersionRef.current) return;
+        setSpeaking(false);
+        setStatus("请开始回答");
+        onSpeakEndRef.current && onSpeakEndRef.current();
+      };
+      utterance.onerror = () => {
+        if (version !== speakingVersionRef.current) return;
+        setSpeaking(false);
+      };
+
+      setSpeaking(true);
+      setStatus("面试官正在说话...");
+      try {
+        synth.speak(utterance);
+      } catch (error) {
+        if (version === speakingVersionRef.current) {
+          setSpeaking(false);
+        }
+      }
+    },
+    [pickChineseVoice]
+  );
+
+  const cancelSpeak = useCallback(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      return;
+    }
+    speakingVersionRef.current += 1;
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }, []);
+
+  const beginRecognition = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (
+      !recognition ||
+      !answerActiveRef.current ||
+      submittedRef.current ||
+      manuallyStoppedRef.current
+    ) {
+      return;
+    }
+
+    try {
+      recognition.start();
+    } catch (error) {
+      // 重复 start 会抛异常，忽略
+    }
+  }, []);
+  beginRecognitionRef.current = beginRecognition;
+
+  const startListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (!recognition) {
+      setStatus("当前浏览器不支持语音识别，请使用 Chrome 或 Edge。");
+      return;
+    }
+    // 开始监听前先打断 AI 朗读，并清理上一轮状态
+    cancelSpeak();
+    clearAnswerTimer();
+    clearSilenceTimer();
+    clearRestartTimer();
+    answerActiveRef.current = true;
+    committedTranscriptRef.current = "";
+    finalTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
+    submittedRef.current = false;
+    manuallyStoppedRef.current = false;
+    setInterimText("");
+    setStatus("正在聆听你的回答...");
+
+    // 单题回答倒计时：到点强制打断并提交
+    const limit = maxDurationRef.current;
+    if (limit && limit > 0) {
+      answerDeadlineRef.current = Date.now() + limit * 1000;
+      setAnswerRemaining(limit);
+      answerTimerRef.current = setInterval(() => {
+        const remaining = Math.max(
+          0,
+          Math.ceil((answerDeadlineRef.current - Date.now()) / 1000)
+        );
+        setAnswerRemaining(remaining);
+        if (remaining <= 0) {
+          handleTimeout();
+        }
+      }, 250);
+    } else {
+      answerDeadlineRef.current = 0;
+      setAnswerRemaining(null);
+    }
+
+    beginRecognition();
+  }, [
+    beginRecognition,
+    cancelSpeak,
+    clearAnswerTimer,
+    clearRestartTimer,
+    clearSilenceTimer,
+    handleTimeout,
+  ]);
+
+  const stopListening = useCallback(() => {
+    manuallyStoppedRef.current = true;
+    answerActiveRef.current = false;
+    clearAnswerTimer();
+    clearSilenceTimer();
+    clearRestartTimer();
+    stopRecognition();
+    setListening(false);
+    setAnswerRemaining(null);
+    setInterimText("");
+  }, [
+    clearAnswerTimer,
+    clearRestartTimer,
+    clearSilenceTimer,
+    stopRecognition,
+  ]);
 
   // 初始化语音识别实例（仅客户端）
   useEffect(() => {
@@ -144,6 +332,9 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
     }
 
     setSupported(true);
+    manuallyStoppedRef.current = false;
+    submittedRef.current = false;
+    answerActiveRef.current = false;
 
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = "zh-CN";
@@ -170,9 +361,14 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
           interim += transcript;
         }
       }
-      finalTranscriptRef.current = finalText;
+
+      const combinedFinal = joinTranscript([
+        committedTranscriptRef.current,
+        finalText,
+      ]);
+      finalTranscriptRef.current = combinedFinal;
       interimTranscriptRef.current = interim;
-      setInterimText(finalText + interim);
+      setInterimText(joinTranscript([combinedFinal, interim]));
     };
 
     recognition.onerror = (event) => {
@@ -186,21 +382,36 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
       // 致命错误：停止后不再自动重连，避免死循环
       if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
         manuallyStoppedRef.current = true;
+        answerActiveRef.current = false;
+        clearAnswerTimerRef.current();
+        clearSilenceTimerRef.current();
+        clearRestartTimerRef.current();
+        setAnswerRemaining(null);
+        setListening(false);
       }
       setStatus(map[event.error] || "语音识别出错：" + (event.error || "未知错误"));
     };
 
     recognition.onend = () => {
-      clearAnswerTimerRef.current();
       clearSilenceTimerRef.current();
-      setInterimText("");
+      clearRestartTimerRef.current();
       setListening(false);
-      // 非主动停止、未提交、仍在答题时限内 → 重新开始监听，保持持续识别
-      if (!manuallyStoppedRef.current && !submittedRef.current && answerTimerRef.current) {
-        setTimeout(() => {
-          if (!submittedRef.current && !manuallyStoppedRef.current) {
-            startRef.current && startRef.current();
-          }
+
+      // 非主动停止、未提交、仍处于答题中 → 保留已识别文本并自动重连
+      if (
+        !manuallyStoppedRef.current &&
+        !submittedRef.current &&
+        answerActiveRef.current
+      ) {
+        const accumulated = getAccumulatedTextRef.current();
+        committedTranscriptRef.current = accumulated;
+        finalTranscriptRef.current = accumulated;
+        interimTranscriptRef.current = "";
+        setInterimText(accumulated);
+        // 注意：这里不清答题倒计时、不重置答题截止时间
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null;
+          beginRecognitionRef.current();
         }, 250);
       }
     };
@@ -209,8 +420,10 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
 
     return () => {
       manuallyStoppedRef.current = true;
+      answerActiveRef.current = false;
       clearAnswerTimerRef.current();
       clearSilenceTimerRef.current();
+      clearRestartTimerRef.current();
       try {
         recognition.onstart = null;
         recognition.onresult = null;
@@ -221,128 +434,26 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
         // 忽略停止时的异常
       }
     };
-  }, []);
-
-  // 预加载中文语音（部分浏览器需要等 voiceschanged）
-  const pickChineseVoice = useCallback(() => {
-    if (typeof window === "undefined") {
-      return null;
-    }
-    const synth = window.speechSynthesis;
-    if (!synth) {
-      return null;
-    }
-    const voices = synth.getVoices() || [];
-    return (
-      voices.find((voice) => voice.lang === "zh-CN") ||
-      voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh")) ||
-      null
-    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.speechSynthesis) {
       return;
     }
+    const synth = window.speechSynthesis;
     const handler = () => pickChineseVoice();
-    window.speechSynthesis.onvoiceschanged = handler;
+    synth.onvoiceschanged = handler;
     return () => {
-      window.speechSynthesis.onvoiceschanged = null;
+      synth.onvoiceschanged = null;
     };
   }, [pickChineseVoice]);
 
-  const speak = useCallback(
-    (text) => {
-      if (typeof window === "undefined" || !window.speechSynthesis || !text) {
-        return;
-      }
-      const synth = window.speechSynthesis;
-      synth.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "zh-CN";
-      const voice = pickChineseVoice();
-      if (voice) {
-        utterance.voice = voice;
-      }
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      utterance.volume = 1;
-
-      utterance.onstart = () => {
-        setSpeaking(true);
-        setStatus("面试官正在说话...");
-      };
-      utterance.onend = () => {
-        setSpeaking(false);
-        setStatus("请开始回答");
-        onSpeakEndRef.current && onSpeakEndRef.current();
-      };
-      utterance.onerror = () => {
-        setSpeaking(false);
-      };
-
-      synth.speak(utterance);
-    },
-    [pickChineseVoice]
-  );
-
-  const cancelSpeak = useCallback(() => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      return;
-    }
-    window.speechSynthesis.cancel();
-    setSpeaking(false);
-  }, []);
-
-  const startListening = useCallback(() => {
-    const recognition = recognitionRef.current;
-    if (!recognition) {
-      setStatus("当前浏览器不支持语音识别，请使用 Chrome 或 Edge。");
-      return;
-    }
-    // 开始监听前先打断 AI 朗读，并清理上一轮状态
-    cancelSpeak();
-    clearAnswerTimer();
-    clearSilenceTimer();
-    finalTranscriptRef.current = "";
-    interimTranscriptRef.current = "";
-    submittedRef.current = false;
-    manuallyStoppedRef.current = false;
-    setInterimText("");
-    setStatus("正在聆听你的回答...");
-    try {
-      recognition.start();
-    } catch (error) {
-      // 重复 start 会抛异常，忽略
-    }
-
-    // 单题回答倒计时：到点强制打断并提交
-    const limit = maxDurationRef.current;
-    if (limit && limit > 0) {
-      setAnswerRemaining(limit);
-      answerTimerRef.current = setInterval(() => {
-        setAnswerRemaining((prev) => {
-          if (prev === null || prev <= 1) {
-            handleTimeout();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-  }, [cancelSpeak, clearAnswerTimer, clearSilenceTimer, handleTimeout]);
-
-  startRef.current = startListening;
-
-  const stopListening = useCallback(() => {
-    manuallyStoppedRef.current = true;
-    clearAnswerTimer();
-    clearSilenceTimer();
-    stopRecognition();
-    setListening(false);
-    setInterimText("");
-  }, [clearAnswerTimer, clearSilenceTimer, stopRecognition]);
+  useEffect(() => {
+    return () => {
+      cancelSpeak();
+    };
+  }, [cancelSpeak]);
 
   return {
     supported,

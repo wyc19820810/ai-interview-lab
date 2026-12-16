@@ -1,6 +1,10 @@
 import { requireUser } from "../../../lib/auth";
-
-const POSITIONS = ["Web前端工程师", "Python数据工程师"];
+import { requestDeepSeek } from "../../../lib/deepseek";
+import { POSITION_VALUES } from "../../../lib/interview-config";
+import {
+  normalizeInterviewMessages,
+  validateInterviewMessages,
+} from "../../../lib/messages";
 
 export async function POST(request) {
   const auth = await requireUser();
@@ -9,49 +13,29 @@ export async function POST(request) {
     return auth.response;
   }
 
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-
-  if (!apiKey) {
-    return Response.json(
-      { error: "服务端未配置 DEEPSEEK_API_KEY，请在 .env.local 中填写。" },
-      { status: 500 }
-    );
-  }
-
-  let position;
-  let messages;
+  let body;
 
   try {
-    const body = await request.json();
-    position = body.position;
-    messages = body.messages;
+    body = await request.json();
   } catch (error) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  if (!POSITIONS.includes(position)) {
+  const { position, messages } = body || {};
+
+  if (!POSITION_VALUES.includes(position)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
 
-  const validMessages =
-    Array.isArray(messages) &&
-    messages.length > 0 &&
-    messages.every(
-      (message) =>
-        message &&
-        ["user", "assistant"].includes(message.role) &&
-        typeof message.content === "string" &&
-        message.content.trim().length > 0
-    );
+  const messageError = validateInterviewMessages(messages, {
+    emptyMessage: "对话历史为空，无法生成提升方案。",
+  });
 
-  if (!validMessages) {
-    return Response.json({ error: "对话历史为空，无法生成提升方案。" }, { status: 400 });
+  if (messageError) {
+    return Response.json({ error: messageError }, { status: 400 });
   }
 
-  const history = messages.map((message) => ({
-    role: message.role,
-    content: message.content.trim(),
-  }));
+  const history = normalizeInterviewMessages(messages);
 
   const systemPrompt = [
     `你是一位资深${position}岗位面试官兼职业导师，面试已经结束。`,
@@ -64,42 +48,19 @@ export async function POST(request) {
     "5. 直接返回方案正文，不要输出任何前后解释，不要用 markdown 代码块包裹整体内容。",
   ].join("\n");
 
-  try {
-    const response = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+  const result = await requestDeepSeek({
+    messages: [
+      { role: "system", content: systemPrompt },
+      {
+        role: "user",
+        content: `以下是完整面试记录（JSON 格式）：\n${JSON.stringify(history)}`,
       },
-      body: JSON.stringify({
-        model: "deepseek-chat",
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `以下是完整面试记录（JSON 格式）：\n${JSON.stringify(history)}`,
-          },
-        ],
-      }),
-    });
+    ],
+  });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      return Response.json(
-        { error: data?.error?.message || "调用 DeepSeek 接口失败。" },
-        { status: response.status }
-      );
-    }
-
-    const plan = data?.choices?.[0]?.message?.content;
-
-    if (!plan || !plan.trim()) {
-      return Response.json({ error: "未生成有效的提升方案，请重试。" }, { status: 502 });
-    }
-
-    return Response.json({ plan: plan.trim() });
-  } catch (error) {
-    return Response.json({ error: "生成提升方案时出错。" }, { status: 500 });
+  if (!result.ok) {
+    return Response.json({ error: result.error }, { status: result.status });
   }
+
+  return Response.json({ plan: result.content });
 }

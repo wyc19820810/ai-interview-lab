@@ -1,15 +1,6 @@
 "use client";
 
-const POSITIONS = [
-  {
-    value: "Web前端工程师",
-    desc: "HTML / CSS / JavaScript / React 等前端技术",
-  },
-  {
-    value: "Python数据工程师",
-    desc: "Python / 数据处理 / ETL / 数据分析",
-  },
-];
+import { POSITIONS } from "../../lib/interview-config";
 
 export default function WelcomeStep({ onStart }) {
   return (

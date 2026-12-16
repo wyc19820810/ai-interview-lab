@@ -8,14 +8,7 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from "recharts";
-
-export const SCORE_DIMENSIONS = [
-  { key: "knowledge", label: "专业知识水平" },
-  { key: "experience", label: "专业技能经验" },
-  { key: "communication", label: "语言表达与沟通" },
-  { key: "logic", label: "逻辑思维" },
-  { key: "match", label: "岗位适配度" },
-];
+import { SCORE_DIMENSIONS } from "../../lib/interview-config";
 
 function InterviewRadar({ report }) {
   const chartData = SCORE_DIMENSIONS.map((dimension) => ({

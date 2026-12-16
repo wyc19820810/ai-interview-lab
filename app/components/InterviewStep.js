@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSpeech } from "../hooks/useSpeech";
+import {
+  getDifficulty,
+  GLOBAL_INTERVIEW_SECONDS,
+  MAX_ANSWERS,
+} from "../../lib/interview-config";
 import InterviewerAvatar from "./InterviewerAvatar";
-
-const VOICE_LIMITS = { 低: 60, 中: 120, 高: 180 };
-const TEXT_LIMITS = { 低: 100, 中: 200, 高: 300 };
-const GLOBAL_LIMIT = 1200; // 面试总时长 20 分钟
-const MAX_ANSWERS = 5; // 答完 N 道题后自动结束（可调）
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -39,9 +39,9 @@ export default function InterviewStep({
   setInput,
   error,
   notes,
+  interviewId,
   reportLoading,
   onSend,
-  onSendText,
   onEnd,
   onBack,
   onAddNote,
@@ -49,12 +49,14 @@ export default function InterviewStep({
   const dark = stressMode;
   const [voiceMode, setVoiceMode] = useState(false);
 
-  const voiceLimit = VOICE_LIMITS[difficulty] ?? 120;
-  const textLimit = TEXT_LIMITS[difficulty] ?? 200;
+  const { voiceLimit, textLimit } = getDifficulty(difficulty);
 
-  const [globalRemaining, setGlobalRemaining] = useState(GLOBAL_LIMIT);
+  const [globalRemaining, setGlobalRemaining] = useState(
+    GLOBAL_INTERVIEW_SECONDS
+  );
   const [pendingEnd, setPendingEnd] = useState(false);
   const endedRef = useRef(false);
+  const spokenContentRef = useRef("");
 
   // 星标心得弹窗
   const [starringIndex, setStarringIndex] = useState(null);
@@ -73,11 +75,18 @@ export default function InterviewStep({
     stopListening,
     setStatus,
   } = useSpeech({
-    onFinalResult: (text) => onSendText(text),
+    onFinalResult: (text) => onSend(text),
     maxDuration: voiceLimit,
     // AI 朗读结束后，自动开启持续监听（仿真模式下无需手动点击）
     onSpeakEnd: () => {
-      if (!voiceMode || !supported || loading || reportLoading) {
+      if (
+        !voiceMode ||
+        !supported ||
+        loading ||
+        reportLoading ||
+        pendingEnd ||
+        endedRef.current
+      ) {
         return;
       }
       startListening();
@@ -112,12 +121,24 @@ export default function InterviewStep({
 
   // 到点自动结束：若当前这一轮还在进行（用户正在回答 / AI 思考中），等它完成后立刻结束
   useEffect(() => {
+    const last = messages[messages.length - 1];
+    const canSpeak =
+      typeof window !== "undefined" &&
+      typeof window.speechSynthesis !== "undefined";
+    const awaitingAssistantSpeech =
+      voiceMode &&
+      canSpeak &&
+      last?.role === "assistant" &&
+      spokenContentRef.current !== last.content;
+
     if (
       !pendingEnd ||
       loading ||
       listening ||
+      speaking ||
       reportLoading ||
-      endedRef.current
+      endedRef.current ||
+      awaitingAssistantSpeech
     ) {
       return;
     }
@@ -125,7 +146,18 @@ export default function InterviewStep({
     stopListening();
     cancelSpeak();
     onEnd();
-  }, [pendingEnd, loading, listening, reportLoading, onEnd, stopListening, cancelSpeak]);
+  }, [
+    pendingEnd,
+    loading,
+    listening,
+    speaking,
+    reportLoading,
+    messages,
+    voiceMode,
+    onEnd,
+    stopListening,
+    cancelSpeak,
+  ]);
 
   // 语音模式：AI 的最新回复自动朗读；切换到语音模式时也朗读当前最后一句
   useEffect(() => {
@@ -136,6 +168,7 @@ export default function InterviewStep({
     const last = messages[messages.length - 1];
 
     if (last && last.role === "assistant") {
+      spokenContentRef.current = last.content;
       speak(last.content);
     } else if (loading) {
       setStatus("面试官正在思考...");
@@ -281,7 +314,11 @@ export default function InterviewStep({
 
             {messages.map((message, index) => {
               const isAssistant = message.role === "assistant";
-              const starred = notes.some((note) => note.messageIndex === index);
+              const starred = notes.some(
+                (note) =>
+                  note.interviewId === interviewId &&
+                  note.messageIndex === index
+              );
               return (
                 <div key={index} className={`message ${message.role}`}>
                   <div className="message-head">
@@ -295,7 +332,9 @@ export default function InterviewStep({
                           setStarDraft(
                             (() => {
                               const existing = notes.find(
-                                (note) => note.messageIndex === index
+                                (note) =>
+                                  note.interviewId === interviewId &&
+                                  note.messageIndex === index
                               );
                               return existing
                                 ? stripHtml(existing.content)
@@ -346,7 +385,7 @@ export default function InterviewStep({
               </p>
               <button
                 className="send-button"
-                onClick={onSend}
+                onClick={() => onSend(input)}
                 disabled={loading || reportLoading || !input.trim()}
               >
                 {loading ? "AI 思考中..." : "发送回答"}
@@ -396,6 +435,7 @@ export default function InterviewStep({
                 onClick={() => {
                   onAddNote &&
                     onAddNote({
+                      interviewId,
                       messageIndex: starringIndex,
                       question: messages[starringIndex]?.content || "",
                       content: starDraft.trim(),

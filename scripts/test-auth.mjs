@@ -1,3 +1,6 @@
+import mysql from "mysql2/promise";
+import parseDatabaseUrl from "../lib/database-url.cjs";
+
 const base = process.env.BASE_URL || "http://127.0.0.1:3000";
 const results = [];
 
@@ -58,6 +61,7 @@ const registered = await request("/api/auth/register", {
   method: "POST",
   body: { nickname, password, remember: true },
 });
+const testUserCreated = registered.status === 201;
 const registerCookie = cookiePair(registered.setCookies);
 record("注册成功返回 201 和用户信息", registered.status === 201 && registered.data?.user?.nickname === nickname, `status=${registered.status} body=${JSON.stringify(registered.data)}`);
 record("注册响应带 HttpOnly 会话 Cookie", Boolean(registerCookie) && registered.setCookies.some((c) => /HttpOnly/i.test(c)) && registered.setCookies.some((c) => /SameSite=Lax/i.test(c)), registered.setCookies.join(" | "));
@@ -99,14 +103,43 @@ record("退出后旧会话 Cookie 失效", meAfterLogout.status === 401, `status
 const meStillValid = await request("/api/auth/me", { cookie: shortCookie });
 record("退出仅注销当前会话，其他会话仍有效", meStillValid.status === 200, `status=${meStillValid.status}`);
 
-// Authenticated request without DEEPSEEK key should pass auth and reach the config check (not 401).
+// Authenticated request should pass auth and reach business validation (invalid position => 400),
+// without calling the model service.
 const chat = await request("/api/chat", {
   method: "POST",
   cookie: shortCookie,
-  body: { position: "Web前端工程师", messages: [{ role: "user", content: "你好" }] },
+  body: { position: "不存在的岗位", messages: [] },
 });
-const upstreamAuthError = typeof chat.data?.error === "string" && /api key|Authentication Fails/i.test(chat.data.error);
-record("已登录请求 /api/chat 不再被登录鉴权拦截（已转发到模型服务）", chat.status !== 401 || upstreamAuthError, `status=${chat.status} body=${JSON.stringify(chat.data)}`);
+record(
+  "已登录访问 /api/chat 通过鉴权（非法岗位返回 400）",
+  chat.status === 400,
+  `status=${chat.status} body=${JSON.stringify(chat.data)}`
+);
+
+async function cleanupTestUser() {
+  if (!testUserCreated) return;
+  if (!process.env.DATABASE_URL) {
+    console.log("CLEANUP skipped: DATABASE_URL 未配置。");
+    return;
+  }
+
+  try {
+    const connection = await mysql.createConnection({
+      ...parseDatabaseUrl(process.env.DATABASE_URL),
+      charset: "utf8mb4",
+    });
+    try {
+      await connection.execute("DELETE FROM users WHERE username = ?", [nickname]);
+      console.log(`CLEANUP removed test user ${nickname} (if present).`);
+    } finally {
+      await connection.end();
+    }
+  } catch (error) {
+    console.warn(`CLEANUP failed for ${nickname}: ${error.message}`);
+  }
+}
+
+await cleanupTestUser();
 
 const failed = results.filter((item) => !item.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);

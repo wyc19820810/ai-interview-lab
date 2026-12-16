@@ -1,13 +1,10 @@
 import { requireUser } from "../../../lib/auth";
-
-const POSITIONS = ["Web前端工程师", "Python数据工程师"];
-const DIFFICULTIES = ["低", "中", "高"];
-
-const DIFFICULTY_RULES = {
-  低: "聚焦基础概念，问题简单直接，不涉及复杂场景。",
-  中: "聚焦项目应用和常见原理，考察候选人对知识的实际运用。",
-  高: "聚焦底层源码、复杂场景处理与性能优化，问题要有深度和挑战性。",
-};
+import { requestDeepSeek } from "../../../lib/deepseek";
+import { getDifficulty, POSITION_VALUES } from "../../../lib/interview-config";
+import {
+  normalizeInterviewMessages,
+  validateInterviewMessages,
+} from "../../../lib/messages";
 
 export async function POST(request) {
   const auth = await requireUser();
@@ -16,59 +13,33 @@ export async function POST(request) {
     return auth.response;
   }
 
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-
-  if (!apiKey) {
-    return Response.json(
-      { error: "服务端未配置 DEEPSEEK_API_KEY，请在 .env.local 中填写。" },
-      { status: 500 }
-    );
-  }
-
-  let position;
-  let difficulty;
-  let stressMode;
-  let brainTeaser;
-  let messages;
+  let body;
 
   try {
-    const body = await request.json();
-    position = body.position;
-    difficulty = body.difficulty;
-    stressMode = body.stressMode;
-    brainTeaser = body.brainTeaser;
-    messages = body.messages;
+    body = await request.json();
   } catch (error) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  if (!POSITIONS.includes(position)) {
+  const { position, difficulty, stressMode, brainTeaser, messages } = body || {};
+
+  if (!POSITION_VALUES.includes(position)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
 
-  const candidateName = auth.user.nickname;
-  const level = DIFFICULTIES.includes(difficulty) ? difficulty : "中";
-  const isStress = stressMode === true;
-  const hasBrainTeaser = brainTeaser === true;
+  const messageError = validateInterviewMessages(messages, {
+    allowEmpty: true,
+  });
 
-  const validMessages =
-    Array.isArray(messages) &&
-    messages.every(
-      (message) =>
-        message &&
-        ["user", "assistant"].includes(message.role) &&
-        typeof message.content === "string" &&
-        message.content.trim().length > 0
-    );
-
-  if (!validMessages) {
-    return Response.json({ error: "对话历史格式不正确。" }, { status: 400 });
+  if (messageError) {
+    return Response.json({ error: messageError }, { status: 400 });
   }
 
-  const history = messages.map((message) => ({
-    role: message.role,
-    content: message.content.trim(),
-  }));
+  const candidateName = auth.user.nickname;
+  const difficultyOption = getDifficulty(difficulty);
+  const isStress = stressMode === true;
+  const hasBrainTeaser = brainTeaser === true;
+  const history = normalizeInterviewMessages(messages);
 
   const toneRule = isStress
     ? "语气要严厉、挑剔，模拟多位面试官的压力面，不断质疑和追问候选人的回答，指出漏洞。"
@@ -80,7 +51,7 @@ export async function POST(request) {
 
   const systemPrompt = [
     `你是一位资深${position}岗位面试官，正在面试候选人「${candidateName}」。`,
-    `当前面试难度为「${level}」：${DIFFICULTY_RULES[level]}`,
+    `当前面试难度为「${difficultyOption.value}」：${difficultyOption.rule}`,
     toneRule,
     brainTeaserRule,
     "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
@@ -95,39 +66,13 @@ export async function POST(request) {
       ? [{ role: "user", content: "你好，请开始面试。" }]
       : history;
 
-  try {
-    const response = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "deepseek-chat",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...interviewMessages,
-        ],
-      }),
-    });
+  const result = await requestDeepSeek({
+    messages: [{ role: "system", content: systemPrompt }, ...interviewMessages],
+  });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      return Response.json(
-        { error: data?.error?.message || "调用 DeepSeek 接口失败。" },
-        { status: response.status }
-      );
-    }
-
-    const reply = data?.choices?.[0]?.message?.content;
-
-    if (!reply) {
-      return Response.json({ error: "DeepSeek 未返回有效回复。" }, { status: 502 });
-    }
-
-    return Response.json({ reply });
-  } catch (error) {
-    return Response.json({ error: "调用 DeepSeek 接口时出错。" }, { status: 500 });
+  if (!result.ok) {
+    return Response.json({ error: result.error }, { status: result.status });
   }
+
+  return Response.json({ reply: result.content });
 }

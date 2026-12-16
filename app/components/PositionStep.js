@@ -1,15 +1,6 @@
 "use client";
 
-const POSITIONS = [
-  {
-    value: "Web前端工程师",
-    desc: "HTML / CSS / JavaScript / React 等前端技术",
-  },
-  {
-    value: "Python数据工程师",
-    desc: "Python / 数据处理 / ETL / 数据分析",
-  },
-];
+import { POSITIONS } from "../../lib/interview-config";
 
 export default function PositionStep({
   onSelect,
@@ -17,6 +8,7 @@ export default function PositionStep({
   nickname,
   onLogout,
   loggingOut,
+  logoutError,
 }) {
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
@@ -38,6 +30,11 @@ export default function PositionStep({
               </button>
             )}
           </div>
+        )}
+        {logoutError && (
+          <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {logoutError}
+          </p>
         )}
 
         <h1 className="text-center text-2xl font-bold text-gray-900">请选择面试岗位</h1>

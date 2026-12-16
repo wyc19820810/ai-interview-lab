@@ -65,6 +65,7 @@ DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
 
 - `DEEPSEEK_API_KEY` 仅在服务端接口中使用，不会暴露到浏览器端。
 - `DATABASE_URL` 中如果密码包含 `@`、`:`、`/`、`#` 等特殊字符，需要先做 URL 编码。
+- 较新的 mysql2 默认禁止在非 TLS 连接上向 MySQL 索取 RSA 公钥。本机 MySQL（`localhost`、`127.0.0.1`、`::1`）已默认兼容 `caching_sha2_password`；连接远程非 TLS 数据库时，如确需开启，可在 `.env.local` 中设置 `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true`（仅限可信网络）。
 - 本地使用 `npm run start` 走 HTTP 访问时，如果登录后状态没有保持，请在 `.env.local` 中临时设置 `COOKIE_SECURE=false`；通过 HTTPS 部署时应删除该项或设为 `true`。
 
 ### 4. 初始化数据库
@@ -99,7 +100,7 @@ npm run start
 | `npm run start` | 启动生产服务器 |
 | `npm run db:init` | 读取 `.env.local` 并在 MySQL 中创建数据库、表结构 |
 | `npm run db:seed-test` | 读取 `.env.local`，创建或重置本地演示测试账号 `testuser` |
-| `npm run test:auth` | 对已启动的服务执行登录/鉴权冒烟测试（默认 `http://127.0.0.1:3000`，可用 `BASE_URL` 覆盖） |
+| `npm run test:auth` | 对已启动的服务执行登录/鉴权冒烟测试（默认 `http://127.0.0.1:3000`，可用 `BASE_URL` 覆盖；会清理本次创建的用户） |
 
 ### 验证鉴权接口
 
@@ -109,7 +110,7 @@ npm run start
 npm run test:auth
 ```
 
-脚本会验证未登录拦截、注册、登录、Cookie 属性、`/api/auth/me`、退出登录和会话失效等关键路径。脚本会在数据库中创建测试账号，建议连接独立的测试数据库运行；如需测试不同端口，可设置 `BASE_URL`，例如 PowerShell：`$env:BASE_URL="http://127.0.0.1:3100"; npm run test:auth`。
+脚本会验证未登录拦截、注册、登录、Cookie 属性、`/api/auth/me`、退出登录和会话失效等关键路径。已登录的 `/api/chat` 测试使用非法岗位触发业务校验，不会调用模型服务。脚本会在数据库中创建随机测试账号，结束后尝试通过 `DATABASE_URL` 删除该账号；建议连接独立的测试数据库运行。如需测试不同端口，可设置 `BASE_URL`，例如 PowerShell：`$env:BASE_URL="http://127.0.0.1:3100"; npm run test:auth`。
 
 ### 本地演示测试账号（仅限本地验证）
 
@@ -124,6 +125,7 @@ npm run db:seed-test
 | 登录昵称 | 密码 |
 | --- | --- |
 | `testuser` | `TestPass123!` |
+| `admin` | `123456` |
 
 - 这个账号只用于本地开发和演示，部署到公开环境前应删除或修改密码。
 - 如果登录时提示“昵称或密码错误”，请确认已运行 `npm run db:seed-test`，并且 `.env.local` 中的 `DATABASE_URL` 与初始化时指向同一个数据库。
@@ -189,8 +191,17 @@ ai-interview-lab-main/
 │   ├── layout.js                  # 根布局
 │   └── page.js                    # 主流程、登录恢复与状态管理
 ├── lib/
-│   ├── auth.js                    # 密码校验、会话与 Cookie 工具
-│   └── db.js                      # MySQL 连接池
+│   ├── api-client.js              # 客户端 JSON 请求（超时、非 JSON 响应处理）
+│   ├── auth.js                    # 会话与 Cookie 工具
+│   ├── credentials.js             # 昵称/密码校验（含 bcrypt 72 字节限制）
+│   ├── database-url.cjs           # DATABASE_URL 解析（页面与脚本共用）
+│   ├── db.js                      # MySQL 连接池
+│   ├── deepseek.js                # DeepSeek 请求封装（超时与统一错误）
+│   ├── interview-api.js           # 面试对话/报告/提升方案请求
+│   ├── interview-config.js        # 岗位、难度、轮数、时长与评分维度
+│   ├── messages.js                # 对话消息校验与上限控制
+│   ├── notes.js                   # 笔记 HTML 生成与 DOM 定位更新
+│   └── storage-keys.js            # localStorage 键名
 ├── scripts/
 │   ├── init-db.js                 # 数据库初始化脚本
 │   ├── seed-test-user.mjs         # 创建/重置本地演示测试账号
@@ -370,4 +381,4 @@ ai-interview-lab-main/
 - 语音识别依赖浏览器实现，部分浏览器可能不支持，建议使用 Chrome 或 Edge。
 - 单题语音识别依赖网络服务，麦克风权限被拒绝或无网络时可能无法使用。
 - 面试结束后不会自动保存报告、提升方案或对话记录。
-- 如需更换岗位、难度或模型，需要修改对应接口和组件中的配置。
+- 岗位、难度、轮数、限时和评分维度集中在 `lib/interview-config.js` 中；DeepSeek 模型名在 `lib/deepseek.js` 中配置。

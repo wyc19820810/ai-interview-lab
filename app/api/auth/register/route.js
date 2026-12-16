@@ -83,8 +83,19 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error("写入登录 Cookie 失败：", error);
+
+    try {
+      await getPool().execute("DELETE FROM users WHERE id = ?", [user.id]);
+    } catch (cleanupError) {
+      console.error("清理未完成注册的用户失败：", cleanupError);
+      return Response.json(
+        { error: "账号已创建，但登录状态保存失败，请尝试登录。" },
+        { status: 503 }
+      );
+    }
+
     return Response.json(
-      { error: "账号已创建，但登录状态保存失败，请尝试登录。" },
+      { error: "注册失败，请稍后再试。" },
       { status: 503 }
     );
   }

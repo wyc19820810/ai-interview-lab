@@ -1,53 +1,17 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const mysql = require("mysql2/promise");
-
-function parseDatabaseUrl() {
-  const connectionString = process.env.DATABASE_URL;
-
-  if (!connectionString) {
-    throw new Error("未配置 DATABASE_URL，请先在 .env.local 中填写。");
-  }
-
-  let url;
-
-  try {
-    url = new URL(connectionString);
-  } catch (error) {
-    throw new Error("DATABASE_URL 格式不正确。");
-  }
-
-  if (url.protocol !== "mysql:") {
-    throw new Error("DATABASE_URL 必须使用 mysql:// 协议。");
-  }
-
-  const database = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
-
-  if (!url.hostname || !url.username || !database) {
-    throw new Error("DATABASE_URL 需要包含用户名、主机名和数据库名。");
-  }
-
-  return {
-    host: url.hostname.replace(/^\[|\]$/g, ""),
-    port: url.port ? Number(url.port) : 3306,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password || ""),
-    database,
-  };
-}
+const parseDatabaseUrl = require("../lib/database-url.cjs");
 
 function quoteIdentifier(name) {
   return `\`${name.replace(/`/g, "``")}\``;
 }
 
 async function main() {
-  const config = parseDatabaseUrl();
-  const server = await mysql.createConnection({
-    host: config.host,
-    port: config.port,
-    user: config.user,
-    password: config.password,
-  });
+  const config = parseDatabaseUrl(process.env.DATABASE_URL);
+  const { database, ...serverConfig } = config;
+  // 建库前数据库可能还不存在，因此服务器级连接不能带 database 字段。
+  const server = await mysql.createConnection(serverConfig);
 
   try {
     try {
@@ -72,11 +36,7 @@ async function main() {
   }
 
   const connection = await mysql.createConnection({
-    host: config.host,
-    port: config.port,
-    user: config.user,
-    password: config.password,
-    database: config.database,
+    ...config,
     charset: "utf8mb4",
     multipleStatements: true,
   });

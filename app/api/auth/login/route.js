@@ -1,6 +1,7 @@
 import { getPool } from "../../../../lib/db";
 import {
   createSession,
+  destroySessionByToken,
   normalizeUsername,
   setSessionCookie,
   validateCredentials,
@@ -60,10 +61,25 @@ export async function POST(request) {
 
     const session = await createSession(userRow.id, remember);
 
-    await setSessionCookie(session.token, {
-      remember,
-      maxAge: session.maxAge,
-    });
+    try {
+      await setSessionCookie(session.token, {
+        remember,
+        maxAge: session.maxAge,
+      });
+    } catch (error) {
+      console.error("写入登录 Cookie 失败：", error);
+
+      try {
+        await destroySessionByToken(session.token);
+      } catch (cleanupError) {
+        console.error("清理未完成登录的会话失败：", cleanupError);
+      }
+
+      return Response.json(
+        { error: "登录失败，请稍后再试。" },
+        { status: 503 }
+      );
+    }
 
     return Response.json({
       user: {

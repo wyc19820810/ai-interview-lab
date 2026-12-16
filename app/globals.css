@@ -47,33 +47,6 @@ textarea:disabled {
   gap: 20px;
 }
 
-h1 {
-  margin: 0;
-  color: #000000;
-  font-size: 32px;
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.controls label {
-  font-size: 14px;
-  color: #555555;
-}
-
-.controls select {
-  padding: 10px 32px 10px 12px;
-  color: #111111;
-  background: #ffffff;
-  border: 1px solid #cccccc;
-  border-radius: 8px;
-}
-
-.start-button,
 .send-button {
   padding: 11px 18px;
   color: #ffffff;
@@ -164,8 +137,7 @@ h1 {
   resize: vertical;
 }
 
-.input:focus,
-.controls select:focus {
+.input:focus {
   outline: 2px solid #000000;
   outline-offset: 1px;
 }
@@ -190,17 +162,6 @@ h1 {
   background: #000000;
   border: none;
   border-radius: 8px;
-}
-
-.report {
-  padding: 24px;
-  border: 1px solid #e3e3e3;
-  border-radius: 12px;
-}
-
-.report h2 {
-  margin: 0 0 20px;
-  font-size: 22px;
 }
 
 .report-body {
@@ -270,7 +231,7 @@ h1 {
   font-size: 14px;
 }
 
-.report h3 {
+.report-body h3 {
   margin: 0 0 8px;
   font-size: 17px;
 }
@@ -286,10 +247,6 @@ h1 {
 @media (max-width: 800px) {
   .interview-page {
     padding: 20px;
-  }
-
-  h1 {
-    font-size: 26px;
   }
 
   .chat-layout {
@@ -364,45 +321,6 @@ h1 {
   color: #0a0a0a;
 }
 
-.interview-dark .report {
-  background: #171717;
-  border-color: #262626;
-}
-
-.interview-dark .report h2,
-.interview-dark .report h3 {
-  color: #fafafa;
-}
-
-.interview-dark .total-score span {
-  color: #fafafa;
-}
-
-.interview-dark .total-label {
-  color: #a3a3a3;
-}
-
-.interview-dark .score-list,
-.interview-dark .score-list li {
-  border-color: #262626;
-}
-
-.interview-dark .score-name {
-  color: #d4d4d4;
-}
-
-.interview-dark .score-track {
-  background: #262626;
-}
-
-.interview-dark .score-bar {
-  background: #fafafa;
-}
-
-.interview-dark .feedback {
-  color: #d4d4d4;
-}
-
 .voice-panel {
   flex: 1;
   display: flex;
@@ -427,53 +345,6 @@ h1 {
   text-align: center;
 }
 
-.mic-button {
-  width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  border: none;
-  background: #000000;
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-}
-
-.mic-button:hover:not(:disabled) {
-  transform: scale(1.04);
-}
-
-.mic-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.mic-button.mic-listening {
-  background: #dc2626;
-  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6);
-  animation: mic-pulse 1.4s infinite;
-}
-
-@keyframes mic-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
-  }
-  70% {
-    box-shadow: 0 0 0 26px rgba(220, 38, 38, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
-  }
-}
-
-.mic-icon {
-  font-size: 64px;
-  line-height: 1;
-}
-
 .voice-status {
   margin: 0;
   font-size: 18px;
@@ -495,16 +366,6 @@ h1 {
   color: #fca5a5;
   background: #2a1212;
   border-color: #7f1d1d;
-}
-
-.interview-dark .mic-button {
-  background: #fafafa;
-  color: #0a0a0a;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-
-.interview-dark .mic-button.mic-listening {
-  background: #ef4444;
 }
 
 .global-timer {
@@ -886,6 +747,5 @@ h1 {
 .interview-dark .voice-wave span {
   background: #e5e5e5;
 }
-
 
 

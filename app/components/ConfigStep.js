@@ -1,5 +1,7 @@
 "use client";
 
+import { DIFFICULTY_OPTIONS } from "../../lib/interview-config";
+
 function Toggle({ label, desc, checked, onChange }) {
   return (
     <div className="flex items-center justify-between rounded-xl border border-gray-200 px-4 py-3">
@@ -55,9 +57,11 @@ export default function ConfigStep({
               onChange={(event) => setDifficulty(event.target.value)}
               className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-gray-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/20"
             >
-              <option value="低">低（基础概念）</option>
-              <option value="中">中（项目应用与常见原理）</option>
-              <option value="高">高（底层源码与性能优化）</option>
+              {DIFFICULTY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
 

@@ -1,126 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import WelcomeStep from "./components/WelcomeStep";
 import LoginStep from "./components/LoginStep";
 import PositionStep from "./components/PositionStep";
 import ConfigStep from "./components/ConfigStep";
 import InterviewStep from "./components/InterviewStep";
 import ReportLandingStep from "./components/ReportLandingStep";
-import ReportStep from "./components/ReportStep";
 import NextActionsStep from "./components/NextActionsStep";
-import NotesStep from "./components/NotesStep";
 import LeaderboardStep from "./components/LeaderboardStep";
+import { requestJson } from "../lib/api-client";
+import {
+  requestInterviewer,
+  requestReport,
+  requestPlan,
+} from "../lib/interview-api";
+import {
+  buildNoteBlock,
+  plainToHtml,
+  updateNoteBlock,
+} from "../lib/notes";
+import {
+  LEADERBOARD_STORAGE_KEY,
+  NOTES_STORAGE_KEY,
+} from "../lib/storage-keys";
 
-const NOTES_STORAGE_KEY = "interview-notes-html";
-const LEADERBOARD_STORAGE_KEY = "interview-leaderboard";
+const ReportStep = dynamic(() => import("./components/ReportStep"), {
+  loading: () => <StepLoading />,
+});
 
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+const NotesStep = dynamic(() => import("./components/NotesStep"), {
+  loading: () => <StepLoading />,
+});
 
-// 把心得弹窗里的纯文本转成安全的富文本 HTML
-function plainToHtml(text) {
-  const escaped = escapeHtml(text).replace(/\n/g, "<br>");
-  return `<p>${escaped || "<br>"}</p>`;
-}
-
-// 每条星标笔记在富文本里渲染为一个带 data-note-id 的块，便于后续定位更新
-function buildNoteBlock(note) {
+function StepLoading() {
   return (
-    `<div class="note-block" data-note-id="${escapeHtml(note.id)}">` +
-    `<h3>${escapeHtml(note.question)}</h3>` +
-    `<div class="note-content">${note.content || "<p><br></p>"}</div>` +
-    `</div>`
+    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
+      <p className="text-sm text-gray-500">正在加载…</p>
+    </div>
   );
 }
 
-function updateNoteBlock(html, id, contentHtml) {
-  const safeId = escapeHtml(id);
-  const re = new RegExp(
-    `(<div class="note-block" data-note-id="${safeId}">[\\s\\S]*?<div class="note-content">)[\\s\\S]*?(</div>\\s*</div>)`
-  );
-  if (!re.test(html)) {
-    return html;
+function createInterviewId() {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
   }
-  return html.replace(re, `$1${contentHtml || "<p><br></p>"}$2`);
-}
-
-async function requestInterviewer(position, messages, config) {
-  let response;
-
-  try {
-    response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        position,
-        difficulty: config.difficulty,
-        stressMode: config.stressMode,
-        brainTeaser: config.brainTeaser,
-        messages,
-      }),
-    });
-  } catch (error) {
-    throw new Error("网络错误，请确认服务已启动后重试。");
-  }
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "请求失败，请稍后再试。");
-  }
-
-  return { role: "assistant", content: data.reply };
-}
-
-async function requestReport(position, messages) {
-  let response;
-
-  try {
-    response = await fetch("/api/report", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ position, messages }),
-    });
-  } catch (error) {
-    throw new Error("网络错误，请确认服务已启动后重试。");
-  }
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "生成面试报告失败，请稍后再试。");
-  }
-
-  return data;
-}
-
-async function requestPlan(position, messages) {
-  let response;
-
-  try {
-    response = await fetch("/api/plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ position, messages }),
-    });
-  } catch (error) {
-    throw new Error("网络错误，请确认服务已启动后重试。");
-  }
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "生成提升方案失败，请稍后再试。");
-  }
-
-  return data;
+  return `interview-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export default function Home() {
@@ -128,6 +54,7 @@ export default function Home() {
   const [nickname, setNickname] = useState("");
   const [authLoading, setAuthLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const [position, setPosition] = useState("");
   const [difficulty, setDifficulty] = useState("中");
   const [stressMode, setStressMode] = useState(false);
@@ -139,6 +66,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
+  const [interviewId, setInterviewId] = useState("");
 
   // 面试后流程
   const [reportTab, setReportTab] = useState(null); // "report" | "plan"
@@ -150,6 +78,7 @@ export default function Home() {
   const [notes, setNotes] = useState([]);
   // 富文本笔记正文（HTML），持久化到 localStorage
   const [notesHtml, setNotesHtml] = useState("");
+  const [notesReady, setNotesReady] = useState(false);
 
   // 页面刷新后向后端确认会话，保持真实登录状态
   useEffect(() => {
@@ -157,20 +86,17 @@ export default function Home() {
 
     async function restoreLogin() {
       try {
-        const response = await fetch("/api/auth/me", { cache: "no-store" });
-
-        if (!response.ok) {
-          return;
-        }
-
-        const data = await response.json();
+        const data = await requestJson("/api/auth/me", {
+          cache: "no-store",
+          errorMessage: "确认登录状态失败",
+        });
 
         if (active && data?.user?.nickname) {
           setNickname(data.user.nickname);
           setStep(2);
         }
       } catch (error) {
-        // 网络异常时退回访客状态
+        // 未登录（401）或网络异常时退回访客状态
       } finally {
         if (active) {
           setAuthLoading(false);
@@ -194,20 +120,25 @@ export default function Home() {
       }
     } catch (error) {
       // 忽略读取失败（如隐私模式）
+    } finally {
+      setNotesReady(true);
     }
   }, []);
 
-  // 富文本笔记变化时写入 localStorage
+  // 富文本笔记变化时写入 localStorage（等首次读取完成后再写入，避免清空旧笔记）
   useEffect(() => {
+    if (!notesReady) {
+      return;
+    }
     try {
       window.localStorage.setItem(NOTES_STORAGE_KEY, notesHtml);
     } catch (error) {
       // 忽略写入失败
     }
-  }, [notesHtml]);
+  }, [notesHtml, notesReady]);
 
   function currentConfig() {
-    return { nickname, difficulty, stressMode, brainTeaser };
+    return { difficulty, stressMode, brainTeaser };
   }
 
   // 品牌首页「开始」进入登录；已有登录会话时直接进入岗位或配置步骤
@@ -232,6 +163,7 @@ export default function Home() {
     }
 
     setNickname(name);
+    setLogoutError("");
     setStep(position ? 3 : 2);
   }
 
@@ -241,21 +173,30 @@ export default function Home() {
     }
 
     setLoggingOut(true);
+    setLogoutError("");
 
     try {
-      await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
-    } catch (error) {
-      // 忽略网络失败，仍清理本地界面状态
-    } finally {
-      resetSession();
-      setNickname("");
-      setPosition("");
-      setDifficulty("中");
-      setStressMode(false);
-      setBrainTeaser(false);
-      setStep(1);
+      await requestJson("/api/auth/logout", {
+        method: "POST",
+        cache: "no-store",
+        errorMessage: "退出登录失败，请稍后再试。",
+        timeoutMs: 15_000,
+      });
+    } catch (requestError) {
+      // 服务端未能确认退出时保留本地登录态，让用户重试
+      setLogoutError(requestError.message || "退出登录失败，请稍后再试。");
       setLoggingOut(false);
+      return;
     }
+
+    resetSession();
+    setNickname("");
+    setPosition("");
+    setDifficulty("中");
+    setStressMode(false);
+    setBrainTeaser(false);
+    setStep(1);
+    setLoggingOut(false);
   }
 
   function handleSelectPosition(selected) {
@@ -274,6 +215,7 @@ export default function Home() {
     setPlanLoading(false);
     setPlanError("");
     setReportTab(null);
+    setInterviewId("");
   }
 
   async function handleEnterInterview() {
@@ -285,6 +227,7 @@ export default function Home() {
 
     setStep(4);
     resetSession();
+    setInterviewId(createInterviewId());
     setLoading(true);
 
     try {
@@ -312,17 +255,17 @@ export default function Home() {
     setLoading(true);
 
     try {
-      const aiMessage = await requestInterviewer(position, nextMessages, currentConfig());
+      const aiMessage = await requestInterviewer(
+        position,
+        nextMessages,
+        currentConfig()
+      );
       setMessages([...nextMessages, aiMessage]);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setLoading(false);
     }
-  }
-
-  function handleSend() {
-    sendAnswer(input);
   }
 
   // 结束面试：生成报告后进入 Step 5（手动点击 / 超时 / 答完 都走这里）
@@ -407,7 +350,9 @@ export default function Home() {
       : plainToHtml(note.question);
 
     const existingIndex = notes.findIndex(
-      (item) => item.messageIndex === note.messageIndex
+      (item) =>
+        item.interviewId === note.interviewId &&
+        item.messageIndex === note.messageIndex
     );
 
     if (existingIndex >= 0) {
@@ -423,7 +368,8 @@ export default function Home() {
       );
     } else {
       const newNote = {
-        id: `note-${Date.now()}-${notes.length}`,
+        id: `note-${note.interviewId}-${Date.now()}-${notes.length}`,
+        interviewId: note.interviewId,
         messageIndex: note.messageIndex,
         question: note.question,
         content: contentHtml,
@@ -454,12 +400,7 @@ export default function Home() {
   }
 
   if (step === 1) {
-    return (
-      <LoginStep
-        onLogin={handleLogin}
-        onBack={() => setStep(0)}
-      />
-    );
+    return <LoginStep onLogin={handleLogin} onBack={() => setStep(0)} />;
   }
 
   if (step === 2) {
@@ -470,6 +411,7 @@ export default function Home() {
         nickname={nickname}
         onLogout={handleLogout}
         loggingOut={loggingOut}
+        logoutError={logoutError}
       />
     );
   }
@@ -494,7 +436,6 @@ export default function Home() {
   if (step === 5) {
     return (
       <ReportLandingStep
-        reportLoading={reportLoading}
         onViewReport={() => goToReport("report")}
         onViewPlan={() => goToReport("plan")}
         onSkip={() => setStep(7)}
@@ -555,9 +496,9 @@ export default function Home() {
       setInput={setInput}
       error={error}
       notes={notes}
+      interviewId={interviewId}
       reportLoading={reportLoading}
-      onSend={handleSend}
-      onSendText={sendAnswer}
+      onSend={sendAnswer}
       onEnd={handleEndInterview}
       onBack={backToConfig}
       onAddNote={handleAddNote}

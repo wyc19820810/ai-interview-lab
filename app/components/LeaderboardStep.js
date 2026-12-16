@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-const STORAGE_KEY = "interview-leaderboard";
+import { useEffect, useMemo, useState } from "react";
+import { LEADERBOARD_STORAGE_KEY } from "../../lib/storage-keys";
 
 function loadRecords() {
   if (typeof window === "undefined") {
     return [];
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(LEADERBOARD_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch (error) {
@@ -40,7 +39,11 @@ export default function LeaderboardStep({ onBack }) {
     setRecords(loadRecords());
   }, []);
 
-  const sorted = [...records].sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+  const sorted = useMemo(
+    () =>
+      [...records].sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0)),
+    [records]
+  );
 
   return (
     <div className="min-h-screen w-full bg-gray-50 px-4 py-10">

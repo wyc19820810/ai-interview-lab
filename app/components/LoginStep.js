@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { requestJson } from "../../lib/api-client";
+import { validateCredentials } from "../../lib/credentials";
 
 export default function LoginStep({ onLogin, onBack }) {
   const [mode, setMode] = useState("login"); // login | register
@@ -31,28 +33,18 @@ export default function LoginStep({ onLogin, onBack }) {
     }
 
     const trimmedNickname = nickname.trim();
+    const validationError = validateCredentials({
+      username: trimmedNickname,
+      password,
+    });
 
-    if (
-      Array.from(trimmedNickname).length < 2 ||
-      Array.from(trimmedNickname).length > 20
-    ) {
-      setError("昵称长度需为 2–20 个字符。");
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    if (!password) {
-      setError("请输入密码");
-      return;
-    }
-    if (Array.from(password).length < 6) {
-      setError("密码至少需要 6 个字符。");
-      return;
-    }
-    if (new TextEncoder().encode(password).length > 72) {
-      setError("密码过长，请控制在 72 个字节以内。");
-      return;
-    }
+
     if (mode === "register" && confirmPassword !== password) {
-      setError("两次输入的密码不一致");
+      setError("两次输入的密码不一致。");
       return;
     }
 
@@ -61,29 +53,17 @@ export default function LoginStep({ onLogin, onBack }) {
     setSubmitting(true);
 
     try {
-      const response = await fetch(`/api/auth/${mode}`, {
+      const data = await requestJson(`/api/auth/${mode}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           nickname: trimmedNickname,
           password,
           remember,
-        }),
+        },
         cache: "no-store",
+        timeoutMs: 20_000,
+        errorMessage: "操作失败，请稍后再试。",
       });
-
-      let data = null;
-
-      try {
-        data = await response.json();
-      } catch (parseError) {
-        // 服务端返回了非 JSON 响应，下面按通用错误处理
-      }
-
-      if (!response.ok) {
-        setError(data?.error || "操作失败，请稍后再试。");
-        return;
-      }
 
       if (!data?.user?.nickname) {
         setError("服务端返回的登录信息不完整，请重试。");
@@ -92,7 +72,7 @@ export default function LoginStep({ onLogin, onBack }) {
 
       onLogin(data.user);
     } catch (requestError) {
-      setError("网络错误，请确认服务已启动后重试。");
+      setError(requestError.message || "操作失败，请稍后再试。");
     } finally {
       setSubmitting(false);
     }

@@ -8,7 +8,7 @@
     "start": "next start",
     "db:init": "node --env-file=.env.local scripts/init-db.js",
     "db:seed-test": "node --env-file=.env.local scripts/seed-test-user.mjs",
-    "test:auth": "node scripts/test-auth.mjs"
+    "test:auth": "node --env-file-if-exists=.env.local scripts/test-auth.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
