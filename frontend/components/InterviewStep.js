@@ -6,7 +6,7 @@ import {
   getDifficulty,
   GLOBAL_INTERVIEW_SECONDS,
   MAX_ANSWERS,
-} from "../../lib/interview-config";
+} from "../../shared/interview-config";
 import InterviewerAvatar from "./InterviewerAvatar";
 
 function formatTime(totalSeconds) {

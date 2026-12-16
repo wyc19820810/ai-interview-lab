@@ -1,6 +1,6 @@
 "use client";
 
-import { DIFFICULTY_OPTIONS } from "../../lib/interview-config";
+import { DIFFICULTY_OPTIONS } from "../../shared/interview-config";
 
 function Toggle({ label, desc, checked, onChange }) {
   return (

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { requestJson } from "../../lib/api-client";
-import { validateCredentials } from "../../lib/credentials";
+import { requestJson } from "../lib/api-client";
+import { validateCredentials } from "../../shared/credentials";
 
 export default function LoginStep({ onLogin, onBack }) {
   const [mode, setMode] = useState("login"); // login | register

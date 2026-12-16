@@ -1,4 +1,4 @@
-import "./globals.css";
+import "../frontend/styles/globals.css";
 
 export const metadata = {
   title: "AI 模拟面试与能力提升平台",

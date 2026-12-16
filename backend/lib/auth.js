@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { getPool } from "./db";
 
-export { normalizeUsername, validateCredentials } from "./credentials";
+export { normalizeUsername, validateCredentials } from "../../shared/credentials";
 
 export const SESSION_COOKIE_NAME = "ai_interview_session";
 export const REMEMBER_SESSION_SECONDS = 60 * 60 * 24 * 30;

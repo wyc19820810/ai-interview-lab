@@ -1,6 +1,6 @@
 "use client";
 
-import { POSITIONS } from "../../lib/interview-config";
+import { POSITIONS } from "../../shared/interview-config";
 
 export default function WelcomeStep({ onStart }) {
   return (

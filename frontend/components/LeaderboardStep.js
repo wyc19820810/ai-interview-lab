@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LEADERBOARD_STORAGE_KEY } from "../../lib/storage-keys";
+import { LEADERBOARD_STORAGE_KEY } from "../lib/storage-keys";
 
 function loadRecords() {
   if (typeof window === "undefined") {

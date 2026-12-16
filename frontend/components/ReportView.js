@@ -8,7 +8,7 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from "recharts";
-import { SCORE_DIMENSIONS } from "../../lib/interview-config";
+import { SCORE_DIMENSIONS } from "../../shared/interview-config";
 
 function InterviewRadar({ report }) {
   const chartData = SCORE_DIMENSIONS.map((dimension) => ({

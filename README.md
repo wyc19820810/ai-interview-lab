@@ -74,7 +74,7 @@ DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
 npm run db:init
 ```
 
-该命令会依次执行 `sql/*.sql`，创建 `users`、`auth_sessions`，并为后续简历功能预留 `resumes` 表。
+该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`，并为后续简历功能预留 `resumes` 表。
 
 ### 5. 启动开发服务
 
@@ -159,18 +159,25 @@ npm run db:seed-test
 
 ## 项目结构
 
+项目仍由 Next.js 单进程运行。`app/` 只保留路由入口；页面与浏览器端代码在 `frontend/`，服务端处理与数据访问在 `backend/`，前后端共享的配置与校验在 `shared/`。
+
 ```text
 ai-interview-lab-main/
 ├── app/
+│   ├── layout.js                  # 根布局（Next.js 入口）
+│   ├── page.js                    # 首页路由入口，转发到 frontend/pages/HomePage.js
 │   ├── api/
 │   │   ├── auth/
-│   │   │   ├── register/route.js  # 注册并创建会话
-│   │   │   ├── login/route.js     # 登录并创建会话
-│   │   │   ├── logout/route.js    # 销毁会话并清除 Cookie
-│   │   │   └── me/route.js        # 获取当前登录用户
-│   │   ├── chat/route.js          # 面试官对话接口（需登录）
-│   │   ├── plan/route.js          # 个性化提升方案接口（需登录）
-│   │   └── report/route.js        # 面试评分报告接口（需登录）
+│   │   │   ├── register/route.js  # 注册入口（转发到 backend/handlers/auth/register.js）
+│   │   │   ├── login/route.js     # 登录入口（转发到 backend/handlers/auth/login.js）
+│   │   │   ├── logout/route.js    # 退出入口（转发到 backend/handlers/auth/logout.js）
+│   │   │   └── me/route.js        # 当前用户入口（转发到 backend/handlers/auth/me.js）
+│   │   ├── chat/route.js          # 对话入口（转发到 backend/handlers/chat.js）
+│   │   ├── plan/route.js          # 提升方案入口（转发到 backend/handlers/plan.js）
+│   │   └── report/route.js        # 报告入口（转发到 backend/handlers/report.js）
+├── frontend/
+│   ├── pages/
+│   │   └── HomePage.js            # 主流程、登录恢复与状态管理
 │   ├── components/
 │   │   ├── WelcomeStep.js         # 首页欢迎页
 │   │   ├── LoginStep.js           # 真实登录/注册页
@@ -187,27 +194,38 @@ ai-interview-lab-main/
 │   │   └── LeaderboardStep.js     # 排行榜页
 │   ├── hooks/
 │   │   └── useSpeech.js           # 语音朗读与语音识别 Hook
-│   ├── globals.css                # 全局与自定义样式
-│   ├── layout.js                  # 根布局
-│   └── page.js                    # 主流程、登录恢复与状态管理
-├── lib/
-│   ├── api-client.js              # 客户端 JSON 请求（超时、非 JSON 响应处理）
-│   ├── auth.js                    # 会话与 Cookie 工具
+│   ├── lib/
+│   │   ├── api-client.js          # 客户端 JSON 请求（超时、非 JSON 响应处理）
+│   │   ├── interview-api.js       # 面试对话/报告/提升方案请求
+│   │   ├── notes.js               # 笔记 HTML 生成与 DOM 定位更新
+│   │   └── storage-keys.js        # localStorage 键名
+│   └── styles/
+│       └── globals.css            # 全局与自定义样式
+├── backend/
+│   ├── handlers/
+│   │   ├── auth/
+│   │   │   ├── register.js        # 注册并创建会话
+│   │   │   ├── login.js           # 登录并创建会话
+│   │   │   ├── logout.js          # 销毁会话并清除 Cookie
+│   │   │   └── me.js              # 获取当前登录用户
+│   │   ├── chat.js                # 面试官对话处理
+│   │   ├── plan.js                # 个性化提升方案处理
+│   │   └── report.js              # 面试评分报告处理
+│   ├── lib/
+│   │   ├── auth.js                # 会话与 Cookie 工具
+│   │   ├── database-url.cjs       # DATABASE_URL 解析（连接与脚本共用）
+│   │   ├── db.js                  # MySQL 连接池
+│   │   ├── deepseek.js            # DeepSeek 请求封装（超时与统一错误）
+│   │   └── messages.js            # 对话消息校验与上限控制
+│   ├── scripts/
+│   │   ├── init-db.js             # 数据库初始化脚本
+│   │   ├── seed-test-user.mjs     # 创建/重置本地演示测试账号
+│   │   └── test-auth.mjs          # 登录鉴权冒烟测试（需服务已启动）
+│   └── sql/
+│       └── 001_init.sql           # 用户、会话与简历预留表结构
+├── shared/
 │   ├── credentials.js             # 昵称/密码校验（含 bcrypt 72 字节限制）
-│   ├── database-url.cjs           # DATABASE_URL 解析（页面与脚本共用）
-│   ├── db.js                      # MySQL 连接池
-│   ├── deepseek.js                # DeepSeek 请求封装（超时与统一错误）
-│   ├── interview-api.js           # 面试对话/报告/提升方案请求
-│   ├── interview-config.js        # 岗位、难度、轮数、时长与评分维度
-│   ├── messages.js                # 对话消息校验与上限控制
-│   ├── notes.js                   # 笔记 HTML 生成与 DOM 定位更新
-│   └── storage-keys.js            # localStorage 键名
-├── scripts/
-│   ├── init-db.js                 # 数据库初始化脚本
-│   ├── seed-test-user.mjs         # 创建/重置本地演示测试账号
-│   └── test-auth.mjs              # 登录鉴权冒烟测试（需服务已启动）
-├── sql/
-│   └── 001_init.sql               # 用户、会话与简历预留表结构
+│   └── interview-config.js        # 岗位、难度、轮数、时长与评分维度
 ├── AGENTS.md
 ├── .env.example
 ├── package.json
@@ -381,4 +399,4 @@ ai-interview-lab-main/
 - 语音识别依赖浏览器实现，部分浏览器可能不支持，建议使用 Chrome 或 Edge。
 - 单题语音识别依赖网络服务，麦克风权限被拒绝或无网络时可能无法使用。
 - 面试结束后不会自动保存报告、提升方案或对话记录。
-- 岗位、难度、轮数、限时和评分维度集中在 `lib/interview-config.js` 中；DeepSeek 模型名在 `lib/deepseek.js` 中配置。
+- 岗位、难度、轮数、限时和评分维度集中在 `shared/interview-config.js` 中；DeepSeek 模型名在 `backend/lib/deepseek.js` 中配置。
