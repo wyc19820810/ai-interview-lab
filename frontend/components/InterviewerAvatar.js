@@ -6,6 +6,8 @@ const STRESS_PHOTOS = [
   "/interviewers/interviewer3_cut.png",
 ];
 
+const NORMAL_PHOTO = "/interviewers/interviewer_normal_cut.png";
+
 /**
  * 抽象面试官半身像。
  * - 普通模式：一个 😊 笑脸半身像
@@ -40,18 +42,24 @@ export default function InterviewerAvatar({ stressMode, size = "lg" }) {
     );
   }
 
+  const h = size === "lg" ? 180 : 110;
   return (
     <div
       className={`avatar-row avatar-${size}`}
       aria-label="面试官"
       role="img"
     >
-      <div className="avatar-bust">
-        <div className="avatar-head">
-          <span aria-hidden="true">😊</span>
-        </div>
-        <div className="avatar-shoulders" aria-hidden="true" />
-      </div>
+      <img
+        src={NORMAL_PHOTO}
+        alt="面试官"
+        style={{
+          height: h,
+          width: "auto",
+          objectFit: "contain",
+          objectPosition: "bottom",
+          display: "block",
+        }}
+      />
     </div>
   );
 }
