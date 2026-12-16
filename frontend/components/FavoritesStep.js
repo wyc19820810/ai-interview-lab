@@ -1,0 +1,98 @@
+"use client";
+
+import { useRef } from "react";
+import FavoriteButton from "./FavoriteButton";
+import PdfExportButton from "./PdfExportButton";
+import { useFavorites } from "../hooks/useFavorites";
+import { formatDateTime } from "../lib/format";
+
+export default function FavoritesStep() {
+  const printRef = useRef(null);
+  const {
+    favorites,
+    loading,
+    error,
+    isPending,
+    toggleFavorite,
+    reload,
+  } = useFavorites();
+
+  return (
+    <div className="min-h-screen w-full bg-gray-50 px-4 py-10">
+      <div className="mx-auto w-full max-w-4xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5">
+        <div ref={printRef}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-sm text-gray-500">面试复盘</p>
+              <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900">
+                收藏题
+              </h1>
+              <p className="mt-3 text-sm leading-6 text-gray-600">
+                在文字面试或面试记录中收藏的题目会保存在这里，方便集中复习。
+              </p>
+            </div>
+            <PdfExportButton
+              getTarget={() => printRef.current}
+              fileName="收藏题"
+              disabled={loading || favorites.length === 0}
+            />
+          </div>
+
+          {loading ? (
+            <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500">
+              正在读取收藏题…
+            </div>
+          ) : error ? (
+            <div className="no-pdf mt-6 flex flex-col gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600 sm:flex-row sm:items-center sm:justify-between">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={reload}
+                className="shrink-0 underline underline-offset-4 hover:text-red-700"
+              >
+                重试
+              </button>
+            </div>
+          ) : favorites.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center">
+              <p className="text-sm font-medium text-gray-900">
+                还没有收藏题目
+              </p>
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                在文字面试中点击考官问题旁的 ☆，或在面试记录中收藏题目后，这里会显示对应内容。
+              </p>
+            </div>
+          ) : (
+            <div className="mt-6 space-y-3">
+              {favorites.map((favorite) => (
+                <div
+                  key={favorite.id}
+                  className="rounded-xl border border-gray-200 px-4 py-4"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-800">
+                        {favorite.question}
+                      </pre>
+                      <p className="mt-2 text-xs text-gray-500">
+                        {formatDateTime(favorite.createdAt)}
+                        {favorite.position
+                          ? ` · ${favorite.position}`
+                          : ""}
+                      </p>
+                    </div>
+                    <FavoriteButton
+                      active
+                      pending={isPending(favorite.question)}
+                      onClick={() => toggleFavorite(favorite.question)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

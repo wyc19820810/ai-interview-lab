@@ -11,6 +11,21 @@ body {
   font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
 }
 
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f9fafb;
+}
+
+.app-main {
+  flex: 1;
+}
+
+.app-main > div {
+  min-height: calc(100vh - 4rem);
+}
+
 button,
 select,
 textarea {
@@ -439,6 +454,12 @@ textarea:disabled {
   gap: 8px;
 }
 
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .star-btn {
   border: none;
   background: transparent;
@@ -459,6 +480,28 @@ textarea:disabled {
   color: #f59e0b;
 }
 
+.note-btn {
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  padding: 5px 7px;
+  border-radius: 999px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.note-btn:hover {
+  color: #111111;
+  background: #f3f4f6;
+}
+
+.note-btn.has-note {
+  color: #4b5563;
+}
+
 .interview-dark .star-btn {
   color: #525252;
 }
@@ -466,6 +509,19 @@ textarea:disabled {
 .interview-dark .star-btn:hover,
 .interview-dark .star-btn.starred {
   color: #fbbf24;
+}
+
+.interview-dark .note-btn {
+  color: #71717a;
+}
+
+.interview-dark .note-btn:hover {
+  color: #fafafa;
+  background: #27272a;
+}
+
+.interview-dark .note-btn.has-note {
+  color: #d4d4d8;
 }
 
 .star-modal {
@@ -747,5 +803,4 @@ textarea:disabled {
 .interview-dark .voice-wave span {
   background: #e5e5e5;
 }
-
 

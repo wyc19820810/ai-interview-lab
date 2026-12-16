@@ -31,12 +31,8 @@ function formatFileSize(bytes) {
 }
 
 export default function ResumeStep({
-  nickname,
   onUse,
   onSkip,
-  onLogout,
-  loggingOut,
-  logoutError,
 }) {
   const [resume, setResume] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -204,31 +200,6 @@ export default function ResumeStep({
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-3xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5">
-        {nickname && (
-          <div className="mb-6 flex items-center justify-between gap-4 rounded-xl bg-gray-50 px-4 py-3 text-sm">
-            <span className="min-w-0 truncate text-gray-600">
-              已登录：
-              <span className="font-medium text-gray-900">{nickname}</span>
-            </span>
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                disabled={loggingOut || busy}
-                className="shrink-0 font-medium text-gray-500 transition hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loggingOut ? "退出中…" : "退出登录"}
-              </button>
-            )}
-          </div>
-        )}
-
-        {logoutError && (
-          <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-            {logoutError}
-          </p>
-        )}
-
         <div>
           <p className="text-sm text-gray-500">AI 模拟面试准备</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900">

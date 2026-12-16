@@ -7,7 +7,9 @@ import {
   GLOBAL_INTERVIEW_SECONDS,
   MAX_ANSWERS,
 } from "../../shared/interview-config";
+import FavoriteButton from "./FavoriteButton";
 import InterviewerAvatar from "./InterviewerAvatar";
+import { useFavorites } from "../hooks/useFavorites";
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -58,9 +60,9 @@ export default function InterviewStep({
   const endedRef = useRef(false);
   const spokenContentRef = useRef("");
 
-  // 星标心得弹窗
-  const [starringIndex, setStarringIndex] = useState(null);
-  const [starDraft, setStarDraft] = useState("");
+  // 心得弹窗
+  const [noteIndex, setNoteIndex] = useState(null);
+  const [noteDraft, setNoteDraft] = useState("");
 
   const {
     supported,
@@ -92,6 +94,13 @@ export default function InterviewStep({
       startListening();
     },
   });
+
+  const {
+    error: favoriteError,
+    isFavorite,
+    isPending,
+    toggleFavorite,
+  } = useFavorites();
 
   // 全局倒计时：进入面试即开始，每秒递减
   useEffect(() => {
@@ -312,41 +321,57 @@ export default function InterviewStep({
               <p className="empty">面试官正在准备第一道问题...</p>
             )}
 
+            {favoriteError && (
+              <p
+                className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700"
+                role="status"
+              >
+                {favoriteError}
+              </p>
+            )}
+
             {messages.map((message, index) => {
               const isAssistant = message.role === "assistant";
-              const starred = notes.some(
+              const existingNote = notes.find(
                 (note) =>
                   note.interviewId === interviewId &&
                   note.messageIndex === index
               );
+              const noteContent = existingNote
+                ? stripHtml(existingNote.content)
+                : message.content;
               return (
                 <div key={index} className={`message ${message.role}`}>
                   <div className="message-head">
                     <strong>{isAssistant ? "AI 面试官" : "我"}</strong>
                     {isAssistant && (
-                      <button
-                        type="button"
-                        className={`star-btn ${starred ? "starred" : ""}`}
-                        onClick={() => {
-                          setStarringIndex(index);
-                          setStarDraft(
-                            (() => {
-                              const existing = notes.find(
-                                (note) =>
-                                  note.interviewId === interviewId &&
-                                  note.messageIndex === index
-                              );
-                              return existing
-                                ? stripHtml(existing.content)
-                                : message.content;
-                            })()
-                          );
-                        }}
-                        aria-label={starred ? "编辑星标心得" : "星标此题"}
-                        title={starred ? "编辑心得" : "星标此题"}
-                      >
-                        {starred ? "★" : "☆"}
-                      </button>
+                      <div className="message-actions">
+                        <FavoriteButton
+                          active={isFavorite(message.content)}
+                          pending={isPending(message.content)}
+                          onClick={() =>
+                            toggleFavorite(message.content, {
+                              position,
+                              interviewId,
+                              messageIndex: index,
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className={`note-btn ${
+                            existingNote ? "has-note" : ""
+                          }`}
+                          onClick={() => {
+                            setNoteIndex(index);
+                            setNoteDraft(noteContent);
+                          }}
+                          aria-label={existingNote ? "编辑心得" : "记心得"}
+                          title={existingNote ? "编辑心得" : "记心得"}
+                        >
+                          记心得
+                        </button>
+                      </div>
                     )}
                   </div>
                   <p>{message.content}</p>
@@ -406,16 +431,16 @@ export default function InterviewStep({
         </button>
       </footer>
 
-      {starringIndex !== null && (
+      {noteIndex !== null && (
         <div className="star-modal" role="dialog" aria-label="记录心得">
           <div className="star-modal-card">
             <h3>记录心得</h3>
-            <p className="star-modal-q">题目：{messages[starringIndex]?.content}</p>
+            <p className="star-modal-q">题目：{messages[noteIndex]?.content}</p>
             <textarea
               className="input"
               rows={5}
-              value={starDraft}
-              onChange={(event) => setStarDraft(event.target.value)}
+              value={noteDraft}
+              onChange={(event) => setNoteDraft(event.target.value)}
               placeholder="默认已复制题目，可直接写下你的心得..."
             />
             <div className="star-modal-actions">
@@ -423,8 +448,8 @@ export default function InterviewStep({
                 type="button"
                 className="text-sm text-gray-500 transition hover:text-black"
                 onClick={() => {
-                  setStarringIndex(null);
-                  setStarDraft("");
+                  setNoteIndex(null);
+                  setNoteDraft("");
                 }}
               >
                 取消
@@ -436,12 +461,12 @@ export default function InterviewStep({
                   onAddNote &&
                     onAddNote({
                       interviewId,
-                      messageIndex: starringIndex,
-                      question: messages[starringIndex]?.content || "",
-                      content: starDraft.trim(),
+                      messageIndex: noteIndex,
+                      question: messages[noteIndex]?.content || "",
+                      content: noteDraft.trim(),
                     });
-                  setStarringIndex(null);
-                  setStarDraft("");
+                  setNoteIndex(null);
+                  setNoteDraft("");
                 }}
               >
                 保存

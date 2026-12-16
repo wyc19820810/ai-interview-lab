@@ -7,7 +7,7 @@ export default function NotesStep({ value, onSave, onBack }) {
   const [draft, setDraft] = useState(value || "");
   const [saved, setSaved] = useState(false);
 
-  // 外部内容变化（如在面试间新增星标）时同步到编辑器
+  // 外部内容变化（如在面试间新增心得）时同步到编辑器
   useEffect(() => {
     setDraft(value || "");
     setSaved(false);
@@ -34,8 +34,8 @@ export default function NotesStep({ value, onSave, onBack }) {
           </button>
         </div>
         <p className="mt-1 text-xs text-gray-500">
-          支持加粗、斜体、下划线、列表等富文本格式；在面试间星标的题目会自动出现在这里，
-          保存后内容存储在浏览器本地。
+          支持加粗、斜体、下划线、列表等富文本格式；在面试间点击“记心得”记录的内容会自动出现在这里，
+          保存后内容存储在浏览器本地。收藏题请在顶部“收藏题”中查看。
         </p>
 
         <div className="mt-6">
@@ -45,7 +45,7 @@ export default function NotesStep({ value, onSave, onBack }) {
               setDraft(html);
               setSaved(false);
             }}
-            placeholder="在这里记录你的面试心得，或查看上方自动收集的星标题目..."
+            placeholder="在这里记录你的面试心得，或查看上方自动收集的题目心得..."
           />
         </div>
 

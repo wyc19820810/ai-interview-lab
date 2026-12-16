@@ -8,11 +8,15 @@
     "start": "next start",
     "db:init": "node --env-file=.env.local backend/scripts/init-db.js",
     "db:seed-test": "node --env-file=.env.local backend/scripts/seed-test-user.mjs",
-    "test:auth": "node --env-file-if-exists=.env.local backend/scripts/test-auth.mjs"
+    "test:auth": "node --env-file-if-exists=.env.local backend/scripts/test-auth.mjs",
+    "test:history": "node --env-file-if-exists=.env.local backend/scripts/test-history.mjs",
+    "test:favorites": "node --env-file-if-exists=.env.local backend/scripts/test-favorites.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "bcryptjs": "^3.0.3",
+    "html2canvas-pro": "^2.6.6",
+    "jspdf": "^4.2.1",
     "mammoth": "^1.13.1",
     "mysql2": "^3.27.0",
     "next": "latest",

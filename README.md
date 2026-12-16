@@ -1,8 +1,8 @@
 # AI 模拟面试与能力提升平台
 
-一个基于 Next.js 的 AI 模拟面试 Web 应用。用户可以选择目标岗位、配置面试难度与模式，与 AI 面试官进行文字或语音对话，面试结束后获得多维评分报告、个性化提升方案，并可使用星标笔记和本地排行榜。
+一个基于 Next.js 的 AI 模拟面试 Web 应用。用户可以选择目标岗位、配置面试难度与模式，与 AI 面试官进行文字或语音对话，面试结束后获得多维评分报告、个性化提升方案，并可在 MySQL 中查看长期保存的纯问答面试记录、收藏题；面试记录、收藏题、面试报告和提升报告都可以导出 PDF 用于复盘。
 
-当前版本已经接入 MySQL 数据层、真实登录鉴权和个人简历：账号、密码哈希与登录会话保存在 MySQL 中，通过 httpOnly Cookie 维持会话；未登录时无法调用简历、面试官对话、评分报告和提升方案接口。用户登录后可以上传图片、Word（`.doc`/`.docx`）或 PDF 简历，也可以手动录入和修改解析文本；AI 会读取本轮简历，用于个性化提问和后续建议，但面试评分仍只依据当轮回答。
+当前版本已经接入 MySQL 数据层、真实登录鉴权、个人简历、持久化面试记录和收藏题：账号、密码哈希与登录会话保存在 MySQL 中，通过 httpOnly Cookie 维持会话；未登录时无法调用简历、面试官对话、评分报告、提升方案、面试记录和收藏题接口。用户登录后可以上传图片、Word（`.doc`/`.docx`）或 PDF 简历，也可以手动录入和修改解析文本；AI 会读取本轮简历，用于个性化提问和后续建议，但面试评分仍只依据当轮回答。面试完成并生成报告后，本轮问答、报告、提升方案和简历快照会保存到 MySQL；在顶部“面试记录”中查看问答过程，在“面试报告”“提升报告”中分别回看评分与改进建议，每条面试记录中的考官问题都可以收藏到“收藏题”。
 
 ## 功能特性
 
@@ -18,7 +18,11 @@
 - **压力面模式**：更严厉的面试语气、暗黑风格界面和多位面试官头像。
 - **面试报告**：生成专业知识、专业技能经验、语言表达与沟通、逻辑思维、岗位适配度五个维度的评分及综合得分。
 - **个性化提升方案**：根据完整面试记录生成薄弱点分析和学习建议。
-- **星标笔记**：面试中可标记题目并记录心得，在富文本笔记页统一编辑。
+- **持久化面试记录**：完成的面试自动保存问答、报告、提升方案、配置与简历快照；登录后可按账号在顶部“面试记录”中查看纯问答过程，并在独立的“面试报告”“提升报告”页面回看结果。
+- **题目收藏**：文字面试和面试记录中的考官问题都可以星标收藏，按账号持久化；顶部“收藏题”页面集中查看和取消收藏。
+- **全局页眉导航**：登录后除进行中的面试间外，页面顶部都有“新面试 / 面试记录 / 收藏题 / 面试报告 / 提升报告 / 笔记 / 排行榜”导航，并显示当前昵称与退出登录入口。
+- **PDF 导出**：面试记录、收藏题、面试报告和个性化提升报告页面都支持导出 A4 PDF。
+- **记心得**：面试中可单独记录对题目的心得体会，在富文本笔记页统一编辑；与题目收藏互不影响。
 - **本地排行榜**：按综合得分排序展示历史面试成绩。
 - **本地持久化**：笔记和排行榜数据保存在浏览器 localStorage。
 
@@ -33,6 +37,7 @@
 - **富文本编辑器**：react-quill-new
 - **语音能力**：浏览器 Web Speech API（SpeechSynthesis + SpeechRecognition）
 - **简历解析**：`pdf-parse`（PDF）、`mammoth` + `word-extractor`（Word）、`tesseract.js`（图片与扫描版 PDF 的 OCR，内置离线中英文语言数据）
+- **PDF 导出**：`html2canvas-pro` + `jsPDF`（在浏览器端生成 A4 分页 PDF）
 
 ## 运行要求
 
@@ -78,7 +83,7 @@ DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
 npm run db:init
 ```
 
-该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions` 和 `resumes` 表。已有数据库也可以重复执行，脚本只会创建缺失的表。
+该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`、`resumes`、`interview_sessions`、`interview_messages` 和 `favorites` 表。已有数据库也可以重复执行，脚本只会创建缺失的表。
 
 ### 5. 启动开发服务
 
@@ -105,6 +110,8 @@ npm run start
 | `npm run db:init` | 读取 `.env.local` 并在 MySQL 中创建数据库、表结构 |
 | `npm run db:seed-test` | 读取 `.env.local`，创建或重置本地演示测试账号 `testuser` |
 | `npm run test:auth` | 对已启动的服务执行登录/鉴权冒烟测试（默认 `http://127.0.0.1:3000`，可用 `BASE_URL` 覆盖；会清理本次创建的用户） |
+| `npm run test:history` | 对已启动的服务执行面试记录接口测试（默认 `http://127.0.0.1:3000`，可用 `BASE_URL` 覆盖；会清理本次创建的用户） |
+| `npm run test:favorites` | 对已启动的服务执行收藏题接口测试（默认 `http://127.0.0.1:3000`，可用 `BASE_URL` 覆盖；会清理本次创建的用户） |
 
 ### 验证鉴权接口
 
@@ -115,6 +122,26 @@ npm run test:auth
 ```
 
 脚本会验证未登录拦截、注册、登录、Cookie 属性、`/api/auth/me`、退出登录和会话失效等关键路径。已登录的 `/api/chat` 测试使用非法岗位触发业务校验，不会调用模型服务。脚本会在数据库中创建随机测试账号，结束后尝试通过 `DATABASE_URL` 删除该账号；建议连接独立的测试数据库运行。如需测试不同端口，可设置 `BASE_URL`，例如 PowerShell：`$env:BASE_URL="http://127.0.0.1:3100"; npm run test:auth`。
+
+### 验证面试记录接口
+
+先启动服务并确保已执行 `npm run db:init`，再运行：
+
+```bash
+npm run test:history
+```
+
+脚本会验证未登录拦截、保存面试记录、同一 `interviewId` 重复保存的幂等更新、列表摘要、详情读取、提升方案保存、不同用户之间的数据隔离、非法参数和用户删除后的级联清理。测试账号会在结束时删除，建议连接独立的测试数据库运行；同样支持 `BASE_URL` 覆盖默认地址。
+
+### 验证收藏题接口
+
+先启动服务并确保已执行 `npm run db:init`，再运行：
+
+```bash
+npm run test:favorites
+```
+
+脚本会验证未登录拦截、空题目和非法参数校验、收藏、重复收藏幂等、收藏列表、不同用户之间的数据隔离、取消收藏、非法编号，以及删除用户后的级联清理。测试账号会在结束时删除，同样支持 `BASE_URL` 覆盖默认地址。
 
 ### 本地演示测试账号（仅限本地验证）
 
@@ -139,15 +166,20 @@ npm run db:seed-test
 1. **首页**：点击“开始”，或直接选择岗位进入。
 2. **登录/注册**：输入昵称和密码，服务端校验后创建真实账号并自动登录。勾选“记住我”时会保持 30 天登录，否则会话默认有效 1 天。
 3. **准备简历**：可以上传图片、Word（`.doc`/`.docx`）或 PDF，也可以切换到“手动录入”直接填写文字；已有简历会先展示当前内容和解析文本，可修改或直接使用。点击“使用这份简历继续”进入下一步，或点击“跳过本轮，不使用简历”继续。
-4. **选择岗位**：选择 Web 前端工程师或 Python 数据工程师；登录后页面顶部会显示当前昵称和“退出登录”入口。
+4. **选择岗位**：选择 Web 前端工程师或 Python 数据工程师。
 5. **配置面试**：设置难度、压力面、脑洞题，并查看本轮将使用的简历文件名（或“本轮未使用简历”）。
 6. **进入面试间**：
    - 可选择“静音模式（文字）”进行文字对话；
    - 或选择“仿真模式（语音）”进行语音面试；
-   - 可点击 AI 回答旁的星标按钮记录心得；
+   - 文字面试中可点击考官问题旁的星标按钮收藏题目；点击“记心得”按钮可另外记录心得体会；
    - 达到轮数、总时长耗尽或手动点击后可结束面试。
-7. **查看结果**：查看评估报告或个性化提升方案；AI 会结合本轮简历给出更贴合经历的建议，但评分只基于面试回答。
-8. **后续操作**：查看排行榜、再来一次，或进入笔记模式。
+7. **查看结果**：结束面试后查看面试报告或个性化提升方案；AI 会结合本轮简历给出更贴合经历的建议，但评分只基于面试回答。报告和方案页面都可以导出 PDF。
+8. **后续操作**：在“接下来你想做什么？”页面可以查看排行榜、再来一次或进入笔记模式；面试记录不再放在这里。
+9. **页眉导航与复盘**：登录后除进行中的面试间外，页面顶部固定显示全局页眉，包含“新面试、面试记录、收藏题、面试报告、提升报告、笔记、排行榜”按钮，以及当前昵称和退出登录入口。
+   - “面试记录”只展示每场面试的提问和回答（文字面试直接保存，语音面试的回答也会转成文字保存），不混入报告和简历；
+   - “收藏题”集中展示在文字面试和面试记录中收藏的考官问题；
+   - “面试报告”和“提升报告”用于回看已保存的评分或提升方案，没有提升方案时可以在页面内生成；
+   - “面试记录”“收藏题”“面试报告”“提升报告”页面右上角都有“导出 PDF”按钮，在浏览器中生成 A4 PDF。
 
 ## 面试规则
 
@@ -170,6 +202,7 @@ ai-interview-lab-main/
 ├── app/
 │   ├── layout.js                  # 根布局（Next.js 入口）
 │   ├── page.js                    # 首页路由入口，转发到 frontend/pages/HomePage.js
+│   ├── avatar-preview/page.js     # 面试官头像预览页
 │   ├── api/
 │   │   ├── auth/
 │   │   │   ├── register/route.js  # 注册入口（转发到 backend/handlers/auth/register.js）
@@ -179,30 +212,47 @@ ai-interview-lab-main/
 │   │   ├── chat/route.js          # 对话入口（转发到 backend/handlers/chat.js）
 │   │   ├── plan/route.js          # 提升方案入口（转发到 backend/handlers/plan.js）
 │   │   ├── report/route.js        # 报告入口（转发到 backend/handlers/report.js）
-│   │   └── resume/route.js        # 简历入口（转发到 backend/handlers/resume.js）
+│   │   ├── resume/route.js        # 简历入口（转发到 backend/handlers/resume.js）
+│   │   ├── favorites/
+│   │   │   ├── route.js           # 收藏题列表/收藏入口
+│   │   │   └── [id]/route.js      # 取消收藏入口
+│   │   └── interviews/
+│   │       ├── route.js           # 面试记录列表/保存入口
+│   │       └── [id]/route.js      # 面试记录详情/提升方案入口
 ├── frontend/
 │   ├── pages/
 │   │   └── HomePage.js            # 主流程、登录恢复与状态管理
 │   ├── components/
+│   │   ├── AppHeader.js           # 登录后的全局页眉与多按钮导航
 │   │   ├── WelcomeStep.js         # 首页欢迎页
 │   │   ├── LoginStep.js           # 真实登录/注册页
 │   │   ├── ResumeStep.js          # 简历读取、上传、手动录入与修改
-│   │   ├── PositionStep.js        # 岗位选择页与账号入口
+│   │   ├── PositionStep.js        # 岗位选择页
 │   │   ├── ConfigStep.js          # 面试配置页
-│   │   ├── InterviewStep.js       # 面试间
+│   │   ├── InterviewStep.js       # 面试间（含收藏题与记心得）
 │   │   ├── InterviewerAvatar.js   # 面试官头像
+│   │   ├── FavoriteButton.js      # 收藏题星标按钮
+│   │   ├── PdfExportButton.js     # 导出 PDF 按钮
 │   │   ├── ReportLandingStep.js   # 面试结束页
-│   │   ├── ReportStep.js          # 报告/方案切换页
+│   │   ├── ReportStep.js          # 面试报告/提升报告切换页（含导出）
 │   │   ├── ReportView.js          # 报告雷达图和评分展示
+│   │   ├── ReportCenterStep.js    # 页眉进入的面试报告/提升报告中心
 │   │   ├── NextActionsStep.js     # 面试后操作页
 │   │   ├── NotesStep.js           # 笔记页
 │   │   ├── RichTextEditor.js      # 富文本编辑器封装
-│   │   └── LeaderboardStep.js     # 排行榜页
+│   │   ├── LeaderboardStep.js     # 排行榜页
+│   │   ├── HistoryStep.js         # 面试问答记录、记录页收藏与导出
+│   │   └── FavoritesStep.js       # 收藏题列表与导出
 │   ├── hooks/
-│   │   └── useSpeech.js           # 语音朗读与语音识别 Hook
+│   │   ├── useSpeech.js           # 语音朗读与语音识别 Hook
+│   │   └── useFavorites.js        # 收藏题加载、切换和状态管理 Hook
 │   ├── lib/
-│   │   ├── api-client.js          # 客户端 JSON 请求（超时、非 JSON 响应处理）
+│   │   ├── api-client.js          # 客户端 JSON/FormData 请求（超时、错误处理）
+│   │   ├── favorite-api.js        # 收藏题读取、新增和删除请求
+│   │   ├── format.js              # 日期与时长格式化
+│   │   ├── export-pdf.js          # html2canvas-pro + jsPDF 的 A4 分页导出
 │   │   ├── interview-api.js       # 面试对话/报告/提升方案请求
+│   │   ├── interview-history-api.js # 面试记录读取、保存与方案更新请求
 │   │   ├── notes.js               # 笔记 HTML 生成与 DOM 定位更新
 │   │   ├── resume-api.js          # 简历读取、上传、保存文本和删除请求
 │   │   └── storage-keys.js        # localStorage 键名
@@ -216,6 +266,10 @@ ai-interview-lab-main/
 │   │   │   ├── logout.js          # 销毁会话并清除 Cookie
 │   │   │   └── me.js              # 获取当前登录用户
 │   │   ├── chat.js                # 面试官对话处理
+│   │   ├── favorite.js             # 取消收藏处理
+│   │   ├── favorites.js            # 收藏题列表与收藏处理
+│   │   ├── interviews.js           # 面试记录列表与保存处理
+│   │   ├── interview.js            # 面试记录详情与方案更新处理
 │   │   ├── plan.js                # 个性化提升方案处理
 │   │   ├── report.js              # 面试评分报告处理
 │   │   └── resume.js              # 简历上传、解析、读取、修改与删除处理
@@ -224,6 +278,7 @@ ai-interview-lab-main/
 │   │   ├── database-url.cjs       # DATABASE_URL 解析（连接与脚本共用）
 │   │   ├── db.js                  # MySQL 连接池
 │   │   ├── deepseek.js            # DeepSeek 请求封装（超时与统一错误）
+│   │   ├── interview-records.js    # 面试记录校验、查询与序列化
 │   │   ├── messages.js            # 对话消息校验与上限控制
 │   │   ├── parse-resume.js        # PDF/Word/图片解析与 OCR
 │   │   └── resume-context.js      # 将简历文本组装为 AI 提示背景
@@ -232,13 +287,20 @@ ai-interview-lab-main/
 │   ├── scripts/
 │   │   ├── init-db.js             # 数据库初始化脚本
 │   │   ├── seed-test-user.mjs     # 创建/重置本地演示测试账号
-│   │   └── test-auth.mjs          # 登录鉴权冒烟测试（需服务已启动）
+│   │   ├── test-auth.mjs          # 登录鉴权冒烟测试（需服务已启动）
+│   │   ├── test-history.mjs       # 面试记录接口测试（需服务已启动）
+│   │   └── test-favorites.mjs     # 收藏题接口测试（需服务已启动）
 │   └── sql/
-│       └── 001_init.sql           # 用户、会话与简历表结构
+│       ├── 001_init.sql           # 用户、会话与简历表结构
+│       ├── 002_interview_history.sql # 面试记录与对话表结构
+│       └── 003_favorites.sql      # 收藏题表结构
 ├── shared/
 │   ├── credentials.js             # 昵称/密码校验（含 bcrypt 72 字节限制）
+│   ├── favorite-utils.js          # 收藏题规范化与长度限制
 │   ├── interview-config.js        # 岗位、难度、轮数、时长与评分维度
 │   └── resume-config.js           # 简历文件类型、大小与文本长度限制
+├── public/
+│   └── interviewers/              # 面试官头像资源
 ├── AGENTS.md
 ├── .env.example
 ├── next.config.mjs                # 服务端依赖外部化配置
@@ -255,12 +317,18 @@ ai-interview-lab-main/
 | `users` | 用户账号 | `username` 唯一、`password_hash`、创建/更新时间 |
 | `auth_sessions` | 服务端登录会话 | `user_id`、`token_hash` 唯一、`expires_at` |
 | `resumes` | 用户当前简历 | `user_id`、`original_name`、`storage_path`、`file_size`、`extracted_text`、`parse_status`、`is_current` |
+| `interview_sessions` | 已结束的面试记录 | `user_id`、`client_id`、岗位/配置、简历快照、五维分数、总分、报告、提升方案、起止时间 |
+| `interview_messages` | 面试对话消息 | `interview_id`、`message_index`、`role`、`content` |
+| `favorites` | 用户收藏的面试题 | `user_id`、`question_hash`（同用户题目去重）、`question`、`position`、来源面试与消息序号 |
 
 - 密码使用 bcrypt（cost 10）哈希后保存，数据库不保存明文密码。
 - 会话使用 32 字节随机令牌；数据库只保存令牌的 SHA-256 摘要。
 - 会话默认有效期 1 天，勾选“记住我”后有效期 30 天。
 - `auth_sessions.expires_at` 过期后，查询当前用户会返回未登录。
 - 简历文件本身保存在 `backend/uploads/resumes/`，数据库只保存文件名、私有存储路径、大小、解析出的文本和当前标记；同一用户成功上传新简历后替换旧的简历记录和文件。
+- 面试记录不自动过期，按当前用户隔离保存；同一用户相同的 `client_id` 重复保存时会更新原记录，不会重复插入。
+- 删除用户时，其登录会话、简历和面试记录会通过外键级联删除。
+- 收藏题按用户隔离保存，同一用户重复收藏同一道题（规范化后文本相同）不会产生重复记录；删除用户时也会级联删除。
 
 ## API 说明
 
@@ -306,6 +374,150 @@ ai-interview-lab-main/
 返回当前登录用户；未登录返回 `401`。前端在页面加载时调用该接口恢复登录状态。
 
 登录 Cookie 名为 `ai_interview_session`，具有 `httpOnly`、`SameSite=Lax`、`Path=/` 属性；生产环境默认使用 `Secure`。
+
+### 面试记录接口（均需登录）
+
+面试记录接口统一返回 `Cache-Control: no-store`，只允许读取或修改当前登录用户自己的记录。对话最多 60 条、单条最多 4000 个字符、总字符数最多 60000；记录不会自动过期。页面上的“面试记录”只渲染其中的问答消息，报告和提升方案分别在“面试报告”“提升报告”页面展示。
+
+#### `GET /api/interviews`
+
+返回当前用户最近 100 条面试记录摘要，按结束时间倒序：
+
+```json
+{
+  "interviews": [
+    {
+      "id": 1,
+      "clientId": "7f2a9c1e-...",
+      "position": "Web前端工程师",
+      "difficulty": "中",
+      "stressMode": false,
+      "brainTeaser": false,
+      "resumeName": "resume.pdf",
+      "totalScore": 72.8,
+      "hasPlan": true,
+      "messageCount": 8,
+      "startedAt": "2026-12-16T10:00:00.000Z",
+      "endedAt": "2026-12-16T10:20:00.000Z",
+      "createdAt": "2026-12-16T10:20:03.000Z"
+    }
+  ]
+}
+```
+
+#### `POST /api/interviews`
+
+保存或更新一场已结束的面试。请求体示例：
+
+```json
+{
+  "interviewId": "7f2a9c1e-...",
+  "position": "Web前端工程师",
+  "difficulty": "中",
+  "stressMode": false,
+  "brainTeaser": false,
+  "messages": [
+    { "role": "assistant", "content": "请先做一下自我介绍。" },
+    { "role": "user", "content": "我做过一个 React 项目……" }
+  ],
+  "report": {
+    "knowledge": 80,
+    "experience": 75,
+    "communication": 70,
+    "logic": 65,
+    "match": 60,
+    "feedback": "……"
+  },
+  "resumeName": "resume.pdf",
+  "resumeText": "……",
+  "startedAt": "2026-12-16T10:00:00.000Z",
+  "endedAt": "2026-12-16T10:20:00.000Z",
+  "plan": "可选的提升方案"
+}
+```
+
+`report` 必须包含五个 0–100 的整数维度分数和非空的 `feedback`，`totalScore` 由服务端重新计算。`plan` 可选；更新已有记录时如果没有提供 `plan`，已有的提升方案会保留。首次保存返回 `201`，同一 `interviewId` 再次保存返回 `200`。
+
+#### `GET /api/interviews/[id]`
+
+返回当前用户的一条完整面试记录，包含 `report`、`messages`、`plan`、`resumeText`、`resumeName` 和面试配置。记录不存在或不属于当前用户时返回 `404`。
+
+#### `PATCH /api/interviews/[id]`
+
+保存或更新该记录对应的提升方案。请求体：
+
+```json
+{
+  "plan": "## 薄弱点\n……"
+}
+```
+
+成功返回 `{ "ok": true, "plan": "……" }`；方案为空或超长返回 `400`，记录不存在或不属于当前用户返回 `404`。
+
+### 收藏题接口（均需登录）
+
+收藏题接口统一返回 `Cache-Control: no-store`，只允许读取、添加或删除当前登录用户自己的收藏。题目长度上限为 4000 个字符，保存时会统一 Unicode 形式、换行和首尾空白；同一用户重复收藏规范化后相同的题目不会产生第二条记录。
+
+#### `GET /api/favorites`
+
+按创建时间倒序返回当前用户的全部收藏题：
+
+```json
+{
+  "favorites": [
+    {
+      "id": 1,
+      "question": "请介绍一下 React 的虚拟 DOM。",
+      "position": "Web前端工程师",
+      "sourceInterviewId": "7f2a9c1e-...",
+      "sourceMessageIndex": 0,
+      "createdAt": "2026-12-16T10:20:03.000Z"
+    }
+  ]
+}
+```
+
+#### `POST /api/favorites`
+
+收藏一道题。请求体（只有 `question` 必填）：
+
+```json
+{
+  "question": "请介绍一下 React 的虚拟 DOM。",
+  "position": "Web前端工程师",
+  "interviewId": "7f2a9c1e-...",
+  "messageIndex": 0
+}
+```
+
+成功返回 `200` 和收藏后的完整对象：
+
+```json
+{
+  "favorite": {
+    "id": 1,
+    "question": "请介绍一下 React 的虚拟 DOM。",
+    "position": "Web前端工程师",
+    "sourceInterviewId": "7f2a9c1e-...",
+    "sourceMessageIndex": 0,
+    "createdAt": "2026-12-16T10:20:03.000Z"
+  }
+}
+```
+
+题目为空或格式不正确返回 `400`；未登录返回 `401`。
+
+#### `DELETE /api/favorites/[id]`
+
+取消收藏，返回 `200`：
+
+```json
+{
+  "ok": true
+}
+```
+
+记录不存在或不属于当前用户时返回 `404`，编号不是正整数时返回 `400`。
 
 ### 简历接口（均需登录）
 
@@ -479,7 +691,10 @@ ai-interview-lab-main/
 
 - 用户账号与会话保存在 MySQL 的 `users`、`auth_sessions` 表中。
 - 当前简历的文件保存在 `backend/uploads/resumes/`，数据库 `resumes` 表只保存文件名、私有存储路径、MIME 类型、文件大小、解析文本和当前标记。
-- 面试对话、报告、提升方案、当前步骤仍保存在 React 内存状态中；刷新页面后会保持登录，但面试现场会回到岗位选择页，未完成的对话不会恢复。
+- 已完成的面试会保存到 MySQL 的 `interview_sessions` 和 `interview_messages` 表：包括岗位、难度与模式、问答、报告、提升方案、简历名称与文本快照、起止时间。顶部“面试记录”页只展示其中的提问和回答；“面试报告”“提升报告”页面读取同一记录来展示评分或提升方案。
+- 收藏题保存在 MySQL 的 `favorites` 表中，按用户隔离并按规范化题目去重；它不依赖浏览器本地存储。
+- PDF 导出完全在浏览器端完成，导出的 A4 PDF 由页面内容截图分页生成，不会上传数据到额外服务。
+- 面试进行中的对话、报告、提升方案和当前步骤仍保存在 React 内存状态中；刷新页面后会保持登录，但未完成的面试不会恢复，也不会生成历史记录。完成面试并生成报告后才会写入历史。
 - 本轮使用的简历会在进入面试时固定为当前页面内存中的快照，随面试对话、报告和提升方案请求发送；刷新页面后需要重新读取并选择简历。
 - 笔记富文本保存在 localStorage 的 `interview-notes-html` 键中。
 - 排行榜记录保存在 localStorage 的 `interview-leaderboard` 键中。
@@ -495,9 +710,12 @@ ai-interview-lab-main/
 - 简历目前支持图片、`.doc`/`.docx`、PDF 的解析，以及手动录入和修改文字；每个用户只保留一份当前简历，上传新简历或保存手动文本会替换旧内容，不保留历史版本。
 - 图片和扫描版 PDF 依赖 OCR，识别速度、准确率受图片清晰度和排版影响；扫描版 PDF 目前只对前 3 页做 OCR，加密或损坏的文档无法解析，也可以改用手动录入。
 - 简历文件保存在本机文件系统，未实现病毒扫描、对象存储或多机共享；公开部署时应补充安全扫描、访问控制和备份策略。
-- 尚未实现题库/RAG 和面试记录入库，这些属于后续阶段。
+- 尚未实现题库/RAG，这些属于后续阶段。
 - 排行榜和笔记仅保存在当前浏览器；多人使用同一浏览器时会共享这些本地数据。
+- 面试记录和收藏题保存在当前连接的 MySQL 数据库中；切换浏览器或设备时，只要连接同一个数据库并登录同一账号，就可以查看自己的历史记录、报告、提升报告和收藏题。
 - 语音识别依赖浏览器实现，部分浏览器可能不支持，建议使用 Chrome 或 Edge。
 - 单题语音识别依赖网络服务，麦克风权限被拒绝或无网络时可能无法使用。
-- 面试结束后不会自动保存报告、提升方案或对话记录。
+- 面试记录只在报告成功生成后保存；如果保存失败，页面会显示提示并允许重试。历史记录目前不支持单条删除、全文搜索或筛选；需要备份时可使用页面上的“导出 PDF”。
+- 收藏题目前不支持分组、标签、搜索或按岗位筛选；同一用户重复收藏相同题目会自动去重。
+- PDF 由浏览器端分页生成，内容为页面截图；页面中的文字在 PDF 中不可选中，浏览器端生成大量内容时可能需要等待数秒。导出失败时页面会显示错误提示。
 - 岗位、难度、轮数、限时和评分维度集中在 `shared/interview-config.js` 中；DeepSeek 模型名在 `backend/lib/deepseek.js` 中配置。

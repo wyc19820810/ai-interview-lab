@@ -1,0 +1,100 @@
+"use client";
+
+const NAV_ITEMS = [
+  { key: "new", label: "新面试", handler: "onNewInterview" },
+  { key: "history", label: "面试记录", handler: "onOpenHistory" },
+  { key: "favorites", label: "收藏题", handler: "onOpenFavorites" },
+  { key: "report", label: "面试报告", handler: "onOpenReport" },
+  { key: "plan", label: "提升报告", handler: "onOpenPlan" },
+  { key: "notes", label: "笔记", handler: "onOpenNotes" },
+  { key: "leaderboard", label: "排行榜", handler: "onOpenLeaderboard" },
+];
+
+export default function AppHeader({
+  nickname,
+  active,
+  loggingOut,
+  logoutError,
+  onNewInterview,
+  onOpenHistory,
+  onOpenFavorites,
+  onOpenReport,
+  onOpenPlan,
+  onOpenNotes,
+  onOpenLeaderboard,
+  onLogout,
+}) {
+  const handlers = {
+    onNewInterview,
+    onOpenHistory,
+    onOpenFavorites,
+    onOpenReport,
+    onOpenPlan,
+    onOpenNotes,
+    onOpenLeaderboard,
+  };
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+        <div className="shrink-0">
+          <p className="text-sm font-black tracking-tight text-gray-900">
+            AI 模拟面试
+          </p>
+          <p className="hidden text-[11px] text-gray-400 sm:block">
+            面试复盘与提升
+          </p>
+        </div>
+
+        <nav
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+          aria-label="主导航"
+        >
+          {NAV_ITEMS.map((item) => {
+            const onClick = handlers[item.handler];
+            const isActive = active === item.key;
+
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={onClick}
+                aria-current={isActive ? "page" : undefined}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-black text-white"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-black"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          <span
+            className="max-w-32 truncate text-sm text-gray-500"
+            title={nickname}
+          >
+            {nickname}
+          </span>
+          <button
+            type="button"
+            onClick={onLogout}
+            disabled={loggingOut}
+            className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-500 transition hover:bg-gray-100 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loggingOut ? "退出中…" : "退出登录"}
+          </button>
+        </div>
+      </div>
+
+      {logoutError ? (
+        <p className="border-t border-red-100 bg-red-50 px-4 py-2 text-center text-sm font-medium text-red-600">
+          {logoutError}
+        </p>
+      ) : null}
+    </header>
+  );
+}

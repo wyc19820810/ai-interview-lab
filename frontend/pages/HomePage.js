@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import WelcomeStep from "../components/WelcomeStep";
 import LoginStep from "../components/LoginStep";
+import AppHeader from "../components/AppHeader";
 import ResumeStep from "../components/ResumeStep";
 import PositionStep from "../components/PositionStep";
 import ConfigStep from "../components/ConfigStep";
@@ -17,6 +18,7 @@ import {
   requestReport,
   requestPlan,
 } from "../lib/interview-api";
+import { saveInterview } from "../lib/interview-history-api";
 import {
   buildNoteBlock,
   plainToHtml,
@@ -34,6 +36,21 @@ const ReportStep = dynamic(() => import("../components/ReportStep"), {
 const NotesStep = dynamic(() => import("../components/NotesStep"), {
   loading: () => <StepLoading />,
 });
+
+const HistoryStep = dynamic(() => import("../components/HistoryStep"), {
+  loading: () => <StepLoading />,
+});
+
+const FavoritesStep = dynamic(() => import("../components/FavoritesStep"), {
+  loading: () => <StepLoading />,
+});
+
+const ReportCenterStep = dynamic(
+  () => import("../components/ReportCenterStep"),
+  {
+    loading: () => <StepLoading />,
+  }
+);
 
 function StepLoading() {
   return (
@@ -55,6 +72,9 @@ const STEPS = Object.freeze({
   NEXT_ACTIONS: 8,
   NOTES: 9,
   LEADERBOARD: 10,
+  HISTORY: 11,
+  FAVORITES: 12,
+  REPORT_CENTER: 13,
 });
 
 function createInterviewId() {
@@ -83,9 +103,16 @@ export default function Home() {
   const [reportLoading, setReportLoading] = useState(false);
   const [interviewId, setInterviewId] = useState("");
   const [resumeSnapshot, setResumeSnapshot] = useState(null);
+  const [interviewStartedAt, setInterviewStartedAt] = useState("");
+  const [interviewEndedAt, setInterviewEndedAt] = useState("");
+  const [historyRecordId, setHistoryRecordId] = useState(null);
+  const [historySaving, setHistorySaving] = useState(false);
+  const [historySaveError, setHistorySaveError] = useState("");
+  const [pageReturnStep, setPageReturnStep] = useState(STEPS.RESUME);
 
   // 面试后流程
   const [reportTab, setReportTab] = useState(null); // "report" | "plan"
+  const [reportCenterTab, setReportCenterTab] = useState("report");
   const [improvementPlan, setImprovementPlan] = useState(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState("");
@@ -258,6 +285,13 @@ export default function Home() {
     setPlanError("");
     setReportTab(null);
     setInterviewId("");
+    setInterviewStartedAt("");
+    setInterviewEndedAt("");
+    setHistoryRecordId(null);
+    setHistorySaving(false);
+    setHistorySaveError("");
+    setPageReturnStep(STEPS.RESUME);
+    setReportCenterTab("report");
   }
 
   async function handleEnterInterview() {
@@ -266,10 +300,12 @@ export default function Home() {
     }
 
     const config = currentConfig();
+    const nextInterviewId = createInterviewId();
 
     setStep(STEPS.INTERVIEW);
     resetSession();
-    setInterviewId(createInterviewId());
+    setInterviewId(nextInterviewId);
+    setInterviewStartedAt(new Date().toISOString());
     setLoading(true);
 
     try {
@@ -316,6 +352,46 @@ export default function Home() {
     }
   }
 
+  async function persistInterview(result, { plan = null, endedAt = null } = {}) {
+    if (!result || !interviewId) {
+      return null;
+    }
+
+    setHistorySaving(true);
+    setHistorySaveError("");
+
+    try {
+      const saved = await saveInterview({
+        interviewId,
+        position,
+        difficulty,
+        stressMode,
+        brainTeaser,
+        messages,
+        report: result,
+        resumeName: resumeSnapshot?.originalName || "",
+        resumeText: resumeSnapshot?.text || "",
+        startedAt: interviewStartedAt || new Date().toISOString(),
+        endedAt: endedAt || interviewEndedAt || new Date().toISOString(),
+        ...(plan ? { plan } : {}),
+      });
+
+      if (!saved?.id) {
+        throw new Error("服务端未返回保存后的面试记录，请重试。");
+      }
+
+      setHistoryRecordId(saved.id);
+      return saved;
+    } catch (requestError) {
+      setHistorySaveError(
+        requestError.message || "保存面试记录失败，请稍后再试。"
+      );
+      return null;
+    } finally {
+      setHistorySaving(false);
+    }
+  }
+
   // 结束面试：生成报告后进入报告导航页（手动点击 / 超时 / 答完 都走这里）
   async function handleEndInterview() {
     if (loading || reportLoading || messages.length === 0) {
@@ -351,7 +427,10 @@ export default function Home() {
         // 忽略排行榜写入失败
       }
 
+      const endedAt = new Date().toISOString();
+      setInterviewEndedAt(endedAt);
       setReportTab(null);
+      await persistInterview(result, { endedAt });
       setStep(STEPS.REPORT_LANDING);
     } catch (requestError) {
       setError(requestError.message);
@@ -376,11 +455,68 @@ export default function Home() {
         resumeSnapshot?.text || ""
       );
       setImprovementPlan(data.plan);
+
+      if (report) {
+        await persistInterview(report, { plan: data.plan });
+      }
     } catch (requestError) {
       setPlanError(requestError.message);
     } finally {
       setPlanLoading(false);
     }
+  }
+
+  async function handleRetrySave() {
+    if (!report || historySaving) {
+      return;
+    }
+
+    await persistInterview(report, {
+      plan: improvementPlan || null,
+    });
+  }
+
+  function openPage(targetStep) {
+    if (targetStep === step) {
+      return;
+    }
+
+    setPageReturnStep(step);
+    setStep(targetStep);
+  }
+
+  function closePage() {
+    setStep(pageReturnStep === step ? STEPS.RESUME : pageReturnStep);
+  }
+
+  function handleOpenHistory() {
+    openPage(STEPS.HISTORY);
+  }
+
+  function handleOpenFavorites() {
+    openPage(STEPS.FAVORITES);
+  }
+
+  function handleOpenReport() {
+    setReportCenterTab("report");
+    if (step !== STEPS.REPORT_CENTER) {
+      openPage(STEPS.REPORT_CENTER);
+    }
+  }
+
+  function handleOpenPlan() {
+    setReportCenterTab("plan");
+    if (step !== STEPS.REPORT_CENTER) {
+      openPage(STEPS.REPORT_CENTER);
+    }
+  }
+
+  function handleOpenNotes() {
+    openPage(STEPS.NOTES);
+  }
+
+  function handleOpenLeaderboard() {
+    openPage(STEPS.LEADERBOARD);
   }
 
   function goToReport(tab) {
@@ -445,6 +581,68 @@ export default function Home() {
     setNotesHtml(typeof html === "string" ? html : "");
   }
 
+  function getHeaderActive() {
+    if (step === STEPS.HISTORY) {
+      return "history";
+    }
+
+    if (step === STEPS.FAVORITES) {
+      return "favorites";
+    }
+
+    if (step === STEPS.NOTES) {
+      return "notes";
+    }
+
+    if (step === STEPS.LEADERBOARD) {
+      return "leaderboard";
+    }
+
+    if (step === STEPS.REPORT_CENTER) {
+      return reportCenterTab === "plan" ? "plan" : "report";
+    }
+
+    if (step === STEPS.REPORT) {
+      return reportTab === "plan" ? "plan" : "report";
+    }
+
+    if (
+      [
+        STEPS.RESUME,
+        STEPS.POSITION,
+        STEPS.CONFIG,
+        STEPS.REPORT_LANDING,
+        STEPS.NEXT_ACTIONS,
+      ].includes(step)
+    ) {
+      return "new";
+    }
+
+    return "";
+  }
+
+  function withHeader(content) {
+    return (
+      <div className="app-shell">
+        <AppHeader
+          nickname={nickname}
+          active={getHeaderActive()}
+          loggingOut={loggingOut}
+          logoutError={logoutError}
+          onNewInterview={restartInterview}
+          onOpenHistory={handleOpenHistory}
+          onOpenFavorites={handleOpenFavorites}
+          onOpenReport={handleOpenReport}
+          onOpenPlan={handleOpenPlan}
+          onOpenNotes={handleOpenNotes}
+          onOpenLeaderboard={handleOpenLeaderboard}
+          onLogout={handleLogout}
+        />
+        <main className="app-main">{content}</main>
+      </div>
+    );
+  }
+
   if (authLoading) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
@@ -464,20 +662,16 @@ export default function Home() {
   }
 
   if (step === STEPS.RESUME) {
-    return (
+    return withHeader(
       <ResumeStep
-        nickname={nickname}
         onUse={handleResumeUse}
         onSkip={handleResumeSkip}
-        onLogout={handleLogout}
-        loggingOut={loggingOut}
-        logoutError={logoutError}
       />
     );
   }
 
   if (step === STEPS.POSITION) {
-    return (
+    return withHeader(
       <PositionStep
         onSelect={handleSelectPosition}
         onBack={() => {
@@ -485,16 +679,12 @@ export default function Home() {
           setResumeSnapshot(null);
           setStep(STEPS.RESUME);
         }}
-        nickname={nickname}
-        onLogout={handleLogout}
-        loggingOut={loggingOut}
-        logoutError={logoutError}
       />
     );
   }
 
   if (step === STEPS.CONFIG) {
-    return (
+    return withHeader(
       <ConfigStep
         position={position}
         difficulty={difficulty}
@@ -512,52 +702,82 @@ export default function Home() {
   }
 
   if (step === STEPS.REPORT_LANDING) {
-    return (
+    return withHeader(
       <ReportLandingStep
         onViewReport={() => goToReport("report")}
         onViewPlan={() => goToReport("plan")}
         onSkip={() => setStep(STEPS.NEXT_ACTIONS)}
+        historySaved={Boolean(historyRecordId)}
+        historySaving={historySaving}
+        historySaveError={historySaveError}
+        onRetrySave={handleRetrySave}
       />
     );
   }
 
   if (step === STEPS.REPORT) {
-    return (
+    return withHeader(
       <ReportStep
         report={report}
+        position={position}
         initialTab={reportTab}
         plan={improvementPlan}
         planLoading={planLoading}
         planError={planError}
         onLoadPlan={handleLoadPlan}
+        onTabChange={setReportTab}
         onBack={() => setStep(STEPS.REPORT_LANDING)}
         onNext={() => setStep(STEPS.NEXT_ACTIONS)}
+        historySaveError={historySaveError}
+        historySaving={historySaving}
+        onRetrySave={handleRetrySave}
       />
     );
   }
 
   if (step === STEPS.NEXT_ACTIONS) {
-    return (
+    return withHeader(
       <NextActionsStep
-        onViewLeaderboard={() => setStep(STEPS.LEADERBOARD)}
+        onViewLeaderboard={handleOpenLeaderboard}
         onRestart={restartInterview}
-        onOpenNotes={() => setStep(STEPS.NOTES)}
+        onOpenNotes={handleOpenNotes}
+        historySaveError={historySaveError}
+        historySaving={historySaving}
+        onRetrySave={handleRetrySave}
       />
     );
   }
 
   if (step === STEPS.NOTES) {
-    return (
+    return withHeader(
       <NotesStep
         value={notesHtml}
         onSave={handleSaveNotes}
-        onBack={() => setStep(STEPS.NEXT_ACTIONS)}
+        onBack={closePage}
       />
     );
   }
 
   if (step === STEPS.LEADERBOARD) {
-    return <LeaderboardStep onBack={() => setStep(STEPS.NEXT_ACTIONS)} />;
+    return withHeader(<LeaderboardStep onBack={closePage} />);
+  }
+
+  if (step === STEPS.HISTORY) {
+    return withHeader(<HistoryStep />);
+  }
+
+  if (step === STEPS.FAVORITES) {
+    return withHeader(<FavoritesStep />);
+  }
+
+  if (step === STEPS.REPORT_CENTER) {
+    return withHeader(
+      <ReportCenterStep
+        tab={reportCenterTab}
+        onTabChange={setReportCenterTab}
+        onNewInterview={restartInterview}
+      />
+    );
   }
 
   // step === STEPS.INTERVIEW（面试间）
