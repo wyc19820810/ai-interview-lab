@@ -661,6 +661,34 @@ export default function Home() {
     );
   }
 
+  function handleRenameNote(id, title) {
+    setNotes((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              title: typeof title === "string" ? title : "",
+            }
+          : item
+      )
+    );
+  }
+
+  function handleDeleteNote(id) {
+    const index = notes.findIndex((item) => item.id === id);
+    if (index < 0) {
+      return;
+    }
+
+    const remaining = notes.filter((item) => item.id !== id);
+    setNotes(remaining);
+
+    if (activeNoteId === id) {
+      const nextNote = remaining[Math.min(index, remaining.length - 1)] || null;
+      setActiveNoteId(nextNote ? nextNote.id : null);
+    }
+  }
+
   function getHeaderActive() {
     if (step === STEPS.HISTORY) {
       return "history";
@@ -856,6 +884,8 @@ export default function Home() {
         saveError={notesSaveError}
         onSelect={handleSelectNote}
         onCreate={handleCreateNote}
+        onRenameNote={handleRenameNote}
+        onDeleteNote={handleDeleteNote}
         onChangeContent={handleChangeNoteContent}
         onBack={closePage}
       />

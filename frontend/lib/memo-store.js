@@ -25,6 +25,7 @@ export function createBlankNote() {
 
   return {
     id: createNoteId("note"),
+    title: "",
     content: "",
     createdAt: now,
     updatedAt: now,
@@ -60,6 +61,12 @@ function hasImageContent(value) {
   return /<img\b[^>]*>/i.test(String(value ?? ""));
 }
 
+function normalizeTitle(value) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function truncateText(value, maxLength) {
   const chars = Array.from(String(value || "").trim());
   if (chars.length <= maxLength) {
@@ -69,6 +76,11 @@ function truncateText(value, maxLength) {
 }
 
 export function getNoteTitle(note) {
+  const customTitle = normalizeTitle(note?.title);
+  if (customTitle) {
+    return truncateText(customTitle, 32);
+  }
+
   const question = String(note?.question || "").trim();
   if (question) {
     return truncateText(question, 32);
@@ -145,6 +157,11 @@ function normalizeNote(value, fallbackTime) {
     updatedAt: createTimestamp(value.updatedAt, createdAtFallback),
   };
 
+  const title = normalizeTitle(value.title);
+  if (title) {
+    note.title = title;
+  }
+
   const question = String(value.question || "").trim();
   if (question) {
     note.question = question;
@@ -201,6 +218,8 @@ export function loadNotesStore() {
 
         return { notes, activeId };
       }
+
+      return { notes: [], activeId: null };
     }
 
     const legacyContent = window.localStorage.getItem(NOTES_STORAGE_KEY);

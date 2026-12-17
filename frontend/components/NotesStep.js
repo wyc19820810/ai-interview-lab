@@ -18,6 +18,8 @@ export default function NotesStep({
   saveError = "",
   onSelect,
   onCreate,
+  onRenameNote,
+  onDeleteNote,
   onChangeContent,
   onBack,
 }) {
@@ -48,7 +50,8 @@ export default function NotesStep({
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
               左侧是过往笔记，点击即可打开继续编辑；所有修改都会自动保存在当前浏览器。
-              支持文字颜色、背景高亮和插入图片；导出 PDF 时只包含当前打开的笔记。
+              支持文字颜色、背景高亮和插入图片；选中文字或列表序号后右键可设置格式。
+              导出 PDF 时只包含当前打开的笔记。
             </p>
           </div>
 
@@ -103,29 +106,68 @@ export default function NotesStep({
                 <div className="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1 lg:max-h-[calc(100vh-22rem)]">
                   {sortedNotes.map((note) => {
                     const isActive = activeNote?.id === note.id;
+                    const noteTitle = getNoteTitle(note);
 
                     return (
-                      <button
+                      <div
                         key={note.id}
-                        type="button"
-                        onClick={() => onSelect && onSelect(note.id)}
-                        aria-current={isActive ? "true" : undefined}
-                        className={`block w-full rounded-lg border px-3 py-2.5 text-left transition ${
+                        className={`rounded-lg border px-3 py-2.5 transition ${
                           isActive
                             ? "border-black bg-white shadow-sm"
                             : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"
                         }`}
                       >
-                        <span className="block truncate text-sm font-semibold text-gray-900">
-                          {getNoteTitle(note)}
-                        </span>
-                        <span className="mt-1 block truncate text-xs text-gray-500">
-                          {getNotePreview(note)}
-                        </span>
-                        <span className="mt-1.5 block text-[11px] text-gray-400">
-                          {formatDateTime(note.updatedAt || note.createdAt)}
-                        </span>
-                      </button>
+                        <div className="flex items-start gap-2">
+                          <input
+                            type="text"
+                            value={note.title ? note.title : noteTitle}
+                            maxLength={32}
+                            readOnly={!onRenameNote}
+                            aria-label={`笔记标题：${noteTitle}`}
+                            title="点击修改笔记标题"
+                            onFocus={() => onSelect && onSelect(note.id)}
+                            onChange={(event) =>
+                              onRenameNote &&
+                              onRenameNote(note.id, event.target.value)
+                            }
+                            className="min-w-0 flex-1 rounded border-0 bg-transparent px-1 py-0.5 text-sm font-semibold text-gray-900 outline-none transition focus:bg-gray-100"
+                          />
+                          {onDeleteNote ? (
+                            <button
+                              type="button"
+                              aria-label="删除笔记"
+                              title={`删除笔记：${noteTitle}`}
+                              onClick={() => {
+                                if (
+                                  typeof window !== "undefined" &&
+                                  window.confirm(
+                                    `确定删除笔记“${noteTitle}”吗？此操作不可撤销。`
+                                  )
+                                ) {
+                                  onDeleteNote(note.id);
+                                }
+                              }}
+                              className="shrink-0 text-xs text-gray-400 transition hover:text-red-600"
+                            >
+                              删除
+                            </button>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onSelect && onSelect(note.id)}
+                          aria-label={`打开笔记：${noteTitle}`}
+                          aria-current={isActive ? "true" : undefined}
+                          className="mt-1 block w-full text-left"
+                        >
+                          <span className="block truncate text-xs text-gray-500">
+                            {getNotePreview(note)}
+                          </span>
+                          <span className="mt-1.5 block text-[11px] text-gray-400">
+                            {formatDateTime(note.updatedAt || note.createdAt)}
+                          </span>
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

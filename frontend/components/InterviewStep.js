@@ -67,6 +67,7 @@ export default function InterviewStep({
   const answerSubmitLockedRef = useRef(false);
   const textTimerFiredRef = useRef(false);
   const excludedQuestionRef = useRef(null);
+  const messagesRef = useRef(null);
   const [textAnswerRemaining, setTextAnswerRemaining] = useState(null);
 
   useEffect(() => {
@@ -76,6 +77,22 @@ export default function InterviewStep({
   useEffect(() => {
     onSendRef.current = onSend;
   }, [onSend]);
+
+  // 新问题到达时自动滚动消息区，确保最新问题出现在可见位置
+  useEffect(() => {
+    const container = messagesRef.current;
+    if (!container) {
+      return;
+    }
+
+    const lastMessage = messages[messages.length - 1];
+    if (lastMessage?.role === "assistant") {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  }, [messages]);
 
   useEffect(() => {
     if (!loading) {
@@ -513,7 +530,12 @@ export default function InterviewStep({
       ) : (
         <>
           <div className="chat-layout text-chat-layout">
-          <section className="messages" aria-label="面试对话记录" aria-live="polite">
+          <section
+            ref={messagesRef}
+            className="messages"
+            aria-label="面试对话记录"
+            aria-live="polite"
+          >
             {messages.length === 0 && !loading && (
               <p className="empty">面试官正在准备第一道问题...</p>
             )}
