@@ -3,20 +3,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 export default function BrandWatermark() {
+  const pathname = usePathname();
   const [dark, setDark] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(
+    pathname.startsWith("/watermark-preview")
+  );
+  const [isWelcome, setIsWelcome] = useState(false);
 
   useEffect(() => {
     // 预览展示页自身已模拟各界面水印，隐藏全局水印避免重复
-    if (window.location.pathname.startsWith("/watermark-preview")) {
+    if (pathname.startsWith("/watermark-preview")) {
       setHidden(true);
       return;
     }
 
+    setHidden(false);
     const check = () => {
       setDark(Boolean(document.querySelector(".interview-dark")));
+      setIsWelcome(
+        pathname === "/" && Boolean(document.querySelector("[data-welcome-screen]"))
+      );
     };
     check();
 
@@ -28,9 +37,13 @@ export default function BrandWatermark() {
       attributeFilter: ["class"],
     });
     return () => observer.disconnect();
-  }, []);
+  }, [pathname]);
 
   if (hidden) return null;
+
+  const iconSize = isWelcome ? 44 : 26;
+  const fontSize = isWelcome ? 18 : 12;
+  const gap = isWelcome ? 10 : 7;
 
   return (
     <div
@@ -43,7 +56,7 @@ export default function BrandWatermark() {
         zIndex: 9999,
         display: "flex",
         alignItems: "center",
-        gap: 7,
+        gap,
         pointerEvents: "none",
         userSelect: "none",
       }}
@@ -53,8 +66,8 @@ export default function BrandWatermark() {
         src="/brand/intergauge-logo.jpg"
         alt=""
         style={{
-          width: 26,
-          height: 26,
+          width: iconSize,
+          height: iconSize,
           borderRadius: "50%",
           objectFit: "cover",
           display: "block",
@@ -63,7 +76,7 @@ export default function BrandWatermark() {
       />
       <span
         style={{
-          fontSize: 12,
+          fontSize,
           fontWeight: 700,
           letterSpacing: "0.3px",
           color: dark ? "#ffffff" : "#111111",
