@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import FavoriteButton from "./FavoriteButton";
 import PdfExportButton from "./PdfExportButton";
+import PositionTabs from "./PositionTabs";
 import { useFavorites } from "../hooks/useFavorites";
 import { getInterviewDetail, getInterviews } from "../lib/interview-history-api";
 import { formatDateTime } from "../lib/format";
+import {
+  POSITION_VALUES,
+  normalizePosition,
+} from "../../shared/interview-config";
+import {
+  UNCATEGORIZED_POSITION,
+  getPositionBucket,
+  getPositionTabs,
+} from "../lib/position-groups";
 
 export default function HistoryStep() {
   const [records, setRecords] = useState([]);
@@ -18,6 +28,9 @@ export default function HistoryStep() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
+  const [positionFilter, setPositionFilter] = useState(
+    POSITION_VALUES[0] || ""
+  );
 
   const printRef = useRef(null);
   const {
@@ -26,6 +39,23 @@ export default function HistoryStep() {
     isPending,
     toggleFavorite,
   } = useFavorites();
+
+  const positionTabs = getPositionTabs(records);
+  const activePosition = positionTabs.some(
+    (tab) => tab.value === positionFilter
+  )
+    ? positionFilter
+    : POSITION_VALUES[0] || positionTabs[0]?.value || "";
+  const activePositionLabel =
+    positionTabs.find((tab) => tab.value === activePosition)?.label ||
+    activePosition;
+  const visibleRecords = useMemo(
+    () =>
+      records.filter(
+        (record) => getPositionBucket(record.position) === activePosition
+      ),
+    [records, activePosition]
+  );
 
   useEffect(() => {
     let active = true;
@@ -40,13 +70,6 @@ export default function HistoryStep() {
         }
 
         setRecords(items);
-        setSelectedId((current) => {
-          if (items.some((item) => item.id === current)) {
-            return current;
-          }
-
-          return items[0]?.id ?? null;
-        });
       })
       .catch((requestError) => {
         if (active) {
@@ -67,8 +90,24 @@ export default function HistoryStep() {
   }, [listReloadKey]);
 
   useEffect(() => {
+    if (listLoading) {
+      return;
+    }
+
+    setSelectedId((current) => {
+      if (visibleRecords.some((record) => record.id === current)) {
+        return current;
+      }
+
+      return visibleRecords[0]?.id ?? null;
+    });
+  }, [listLoading, visibleRecords]);
+
+  useEffect(() => {
     if (!selectedId) {
       setDetail(null);
+      setDetailError("");
+      setDetailLoading(false);
       return undefined;
     }
 
@@ -109,6 +148,21 @@ export default function HistoryStep() {
     };
   }, [selectedId, detailReloadKey]);
 
+  function handlePositionChange(nextPosition) {
+    if (nextPosition === activePosition) {
+      return;
+    }
+
+    const nextRecords = records.filter(
+      (record) => getPositionBucket(record.position) === nextPosition
+    );
+    setPositionFilter(nextPosition);
+    setSelectedId(nextRecords[0]?.id ?? null);
+    setDetail(null);
+    setDetailError("");
+    setDetailLoading(nextRecords.length > 0);
+  }
+
   return (
     <div className="min-h-screen w-full bg-gray-50 px-4 py-10">
       <div className="mx-auto w-full max-w-4xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5">
@@ -131,6 +185,15 @@ export default function HistoryStep() {
               disabled={!detail || detailLoading}
             />
           </div>
+
+          {!listLoading && !listError && records.length > 0 ? (
+            <PositionTabs
+              items={records}
+              value={activePosition}
+              onChange={handlePositionChange}
+              ariaLabel="按面试方向筛选面试记录"
+            />
+          ) : null}
 
           {listLoading ? (
             <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500">
@@ -156,6 +219,17 @@ export default function HistoryStep() {
                 完成一场面试并生成报告后，问答记录会自动保存在这里。
               </p>
             </div>
+          ) : visibleRecords.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center">
+              <p className="text-sm font-medium text-gray-900">
+                {activePosition === UNCATEGORIZED_POSITION
+                  ? "未分类中暂无面试记录"
+                  : `${activePositionLabel}方向暂无面试记录`}
+              </p>
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                可以切换到其他方向查看面试记录。
+              </p>
+            </div>
           ) : (
             <>
               <label className="no-pdf mt-6 flex max-w-md flex-col gap-1.5 text-xs font-medium text-gray-500">
@@ -165,9 +239,10 @@ export default function HistoryStep() {
                   onChange={(event) => setSelectedId(Number(event.target.value))}
                   className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-black"
                 >
-                  {records.map((record) => (
+                  {visibleRecords.map((record) => (
                     <option key={record.id} value={record.id}>
-                      {formatDateTime(record.endedAt)} · {record.position} ·{" "}
+                      {formatDateTime(record.endedAt)} ·{" "}
+                      {normalizePosition(record.position) || "未分类"} ·{" "}
                       {record.messageCount} 条对话
                     </option>
                   ))}
@@ -200,7 +275,7 @@ export default function HistoryStep() {
               ) : detail ? (
                 <div className="mt-6">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-                    <span>{detail.position}</span>
+                    <span>{normalizePosition(detail.position) || "未分类"}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatDateTime(detail.endedAt)}</span>
                     <span aria-hidden="true">·</span>

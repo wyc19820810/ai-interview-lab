@@ -180,16 +180,79 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
     imageInputRef.current?.click();
   }, []);
 
+  const handleToolbarMouseDown = useCallback((event) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const target = event.target;
+
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    if (!target.closest("button, .ql-picker-label, .ql-picker-item")) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const editor = quillRef.current?.getEditor?.();
+
+    if (editor && !editor.getSelection() && selectionRef.current) {
+      editor.setSelection(
+        selectionRef.current.index,
+        selectionRef.current.length,
+        "silent"
+      );
+    }
+  }, []);
+
+  const handleToolbarList = useCallback((value) => {
+    const editor = quillRef.current?.getEditor?.();
+
+    if (!editor) {
+      return;
+    }
+
+    const range = editor.getSelection() || selectionRef.current;
+
+    if (!range) {
+      return;
+    }
+
+    if (!editor.getSelection()) {
+      editor.setSelection(range.index, range.length, "silent");
+    }
+
+    const formats = editor.getFormat(range.index, range.length);
+
+    if (value !== "ordered" || formats.list !== "ordered") {
+      editor.formatLine(
+        range.index,
+        range.length,
+        "list-start",
+        false,
+        "user"
+      );
+    }
+
+    editor.format("list", value, "user");
+    syncListStartStyles(editor.root);
+    editor.setSelection(range.index, range.length, "user");
+  }, []);
+
   const modules = useMemo(
     () => ({
       toolbar: {
         container: `#${toolbarId}`,
         handlers: {
           image: openImagePicker,
+          list: handleToolbarList,
         },
       },
     }),
-    [openImagePicker, toolbarId]
+    [handleToolbarList, openImagePicker, toolbarId]
   );
 
   const closeContextMenu = useCallback(() => {
@@ -542,6 +605,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
         className="ql-toolbar ql-snow"
         role="toolbar"
         aria-label="笔记格式工具栏"
+        onMouseDown={handleToolbarMouseDown}
       >
         <span className="ql-formats">
           <select className="ql-header" aria-label="标题级别" />

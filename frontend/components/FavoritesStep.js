@@ -1,13 +1,23 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import FavoriteButton from "./FavoriteButton";
 import PdfExportButton from "./PdfExportButton";
+import PositionTabs from "./PositionTabs";
 import { useFavorites } from "../hooks/useFavorites";
 import { formatDateTime } from "../lib/format";
+import { POSITION_VALUES } from "../../shared/interview-config";
+import {
+  UNCATEGORIZED_POSITION,
+  getPositionBucket,
+  getPositionTabs,
+} from "../lib/position-groups";
 
 export default function FavoritesStep() {
   const printRef = useRef(null);
+  const [positionFilter, setPositionFilter] = useState(
+    POSITION_VALUES[0] || ""
+  );
   const {
     favorites,
     loading,
@@ -16,6 +26,19 @@ export default function FavoritesStep() {
     toggleFavorite,
     reload,
   } = useFavorites();
+
+  const positionTabs = getPositionTabs(favorites);
+  const activePosition = positionTabs.some(
+    (tab) => tab.value === positionFilter
+  )
+    ? positionFilter
+    : POSITION_VALUES[0] || positionTabs[0]?.value || "";
+  const activePositionLabel =
+    positionTabs.find((tab) => tab.value === activePosition)?.label ||
+    activePosition;
+  const visibleFavorites = favorites.filter(
+    (favorite) => getPositionBucket(favorite.position) === activePosition
+  );
 
   return (
     <div className="min-h-screen w-full bg-gray-50 px-4 py-10">
@@ -35,9 +58,18 @@ export default function FavoritesStep() {
             <PdfExportButton
               getTarget={() => printRef.current}
               fileName="收藏题"
-              disabled={loading || favorites.length === 0}
+              disabled={loading || visibleFavorites.length === 0}
             />
           </div>
+
+          {!loading && !error && favorites.length > 0 ? (
+            <PositionTabs
+              items={favorites}
+              value={activePosition}
+              onChange={setPositionFilter}
+              ariaLabel="按面试方向筛选收藏题"
+            />
+          ) : null}
 
           {loading ? (
             <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500">
@@ -63,9 +95,20 @@ export default function FavoritesStep() {
                 在文字面试中点击考官问题旁的 ☆，或在面试记录中收藏题目后，这里会显示对应内容。
               </p>
             </div>
+          ) : visibleFavorites.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center">
+              <p className="text-sm font-medium text-gray-900">
+                {activePosition === UNCATEGORIZED_POSITION
+                  ? "未分类中暂无收藏题"
+                  : `${activePositionLabel}方向暂无收藏题`}
+              </p>
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                切换到其他方向查看已收藏的题目。
+              </p>
+            </div>
           ) : (
             <div className="mt-6 space-y-3">
-              {favorites.map((favorite) => (
+              {visibleFavorites.map((favorite) => (
                 <div
                   key={favorite.id}
                   className="rounded-xl border border-gray-200 px-4 py-4"
