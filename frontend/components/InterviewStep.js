@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSpeech } from "../hooks/useSpeech";
 import {
   getDifficulty,
@@ -54,7 +54,7 @@ export default function InterviewStep({
   const speechLanguage = englishMode ? "en-US" : "zh-CN";
   const [lastSpeechTranscript, setLastSpeechTranscript] = useState("");
 
-  const { voiceLimit, textLimit } = getDifficulty(difficulty);
+  const { voiceLimit, textLimit, textAnswerLimit } = getDifficulty(difficulty);
 
   const [globalRemaining, setGlobalRemaining] = useState(
     GLOBAL_INTERVIEW_SECONDS
@@ -62,6 +62,39 @@ export default function InterviewStep({
   const [pendingEnd, setPendingEnd] = useState(false);
   const endedRef = useRef(false);
   const spokenContentRef = useRef("");
+  const inputRef = useRef(input);
+  const onSendRef = useRef(onSend);
+  const answerSubmitLockedRef = useRef(false);
+  const textTimerFiredRef = useRef(false);
+  const excludedQuestionRef = useRef(null);
+  const [textAnswerRemaining, setTextAnswerRemaining] = useState(null);
+
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+
+  useEffect(() => {
+    onSendRef.current = onSend;
+  }, [onSend]);
+
+  useEffect(() => {
+    if (!loading) {
+      answerSubmitLockedRef.current = false;
+    }
+  }, [loading]);
+
+  const submitAnswer = useCallback((rawContent) => {
+    if (answerSubmitLockedRef.current) {
+      return;
+    }
+    const content = String(rawContent ?? "").trim();
+    if (!content) {
+      return;
+    }
+    excludedQuestionRef.current = null;
+    answerSubmitLockedRef.current = true;
+    onSendRef.current(content);
+  }, []);
 
   // 心得弹窗
   const [noteIndex, setNoteIndex] = useState(null);
@@ -82,7 +115,7 @@ export default function InterviewStep({
   } = useSpeech({
     onFinalResult: (text) => {
       setLastSpeechTranscript(text);
-      onSend(text);
+      submitAnswer(text);
     },
     maxDuration: voiceLimit,
     language: speechLanguage,
@@ -108,6 +141,14 @@ export default function InterviewStep({
     isPending,
     toggleFavorite,
   } = useFavorites();
+
+  const lastMessage = messages[messages.length - 1];
+  const waitingForAnswer =
+    !loading &&
+    !reportLoading &&
+    !pendingEnd &&
+    lastMessage?.role === "assistant";
+  const textTimerActive = !voiceMode && waitingForAnswer;
 
   // 全局倒计时：进入面试即开始，每秒递减
   useEffect(() => {
@@ -175,6 +216,47 @@ export default function InterviewStep({
     cancelSpeak,
   ]);
 
+  // 文字面试每题倒计时：题目就绪后开始，到点自动提交当前输入或超时兜底
+  useEffect(() => {
+    if (!textTimerActive) {
+      setTextAnswerRemaining(null);
+      textTimerFiredRef.current = false;
+      return undefined;
+    }
+
+    const totalSeconds = Math.max(0, Math.round(Number(textAnswerLimit) || 0));
+    if (!totalSeconds) {
+      setTextAnswerRemaining(null);
+      return undefined;
+    }
+
+    const deadline = Date.now() + totalSeconds * 1000;
+    textTimerFiredRef.current = false;
+    setTextAnswerRemaining(totalSeconds);
+
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTextAnswerRemaining(remaining);
+
+      if (remaining <= 0 && !textTimerFiredRef.current) {
+        textTimerFiredRef.current = true;
+        clearInterval(interval);
+        const fallback = englishMode
+          ? "(No answer was provided before time ran out.)"
+          : "（面试者思考超时，未作回答）";
+        const currentInput = String(inputRef.current ?? "").trim();
+        submitAnswer(currentInput || fallback);
+      }
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [
+    textTimerActive,
+    textAnswerLimit,
+    englishMode,
+    submitAnswer,
+  ]);
+
   // 语音模式：AI 的最新回复自动朗读；切换到语音模式时也朗读当前最后一句
   useEffect(() => {
     if (!voiceMode) {
@@ -200,6 +282,29 @@ export default function InterviewStep({
 
   const badgeBase = "rounded-full px-3 py-1 text-xs font-medium";
   const displayedSpeech = (interimText || lastSpeechTranscript || "").trim();
+  const answerTimerTotal = voiceMode
+    ? Math.max(0, Math.round(Number(voiceLimit) || 0))
+    : Math.max(0, Math.round(Number(textAnswerLimit) || 0));
+  const rawAnswerTimerRemaining = voiceMode
+    ? answerRemaining
+    : textAnswerRemaining;
+  const answerTimerRemaining =
+    rawAnswerTimerRemaining === null ||
+    rawAnswerTimerRemaining === undefined
+      ? answerTimerTotal
+      : Math.max(
+          0,
+          Math.min(answerTimerTotal, Math.round(rawAnswerTimerRemaining))
+        );
+  const answerTimerVisible = waitingForAnswer && answerTimerTotal > 0;
+  const answerTimerPercent =
+    answerTimerTotal > 0
+      ? Math.max(
+          0,
+          Math.min(100, (answerTimerRemaining / answerTimerTotal) * 100)
+        )
+      : 0;
+  const answerTimerLow = answerTimerVisible && answerTimerRemaining <= 10;
   const toggleBtn = (active) =>
     `px-3 py-1 text-xs font-medium transition ${
       active
@@ -210,6 +315,68 @@ export default function InterviewStep({
         ? "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
         : "bg-gray-100 text-gray-600 hover:bg-gray-200"
     }`;
+
+  function handleManualEnd() {
+    if (loading || reportLoading || messages.length === 0) {
+      return;
+    }
+
+    const last = messages[messages.length - 1];
+    const canSpeak =
+      typeof window !== "undefined" &&
+      typeof window.speechSynthesis !== "undefined";
+    const awaitingAssistantSpeech =
+      voiceMode &&
+      canSpeak &&
+      last?.role === "assistant" &&
+      spokenContentRef.current !== last.content;
+    const excludeLastQuestion =
+      voiceMode &&
+      last?.role === "assistant" &&
+      (speaking ||
+        awaitingAssistantSpeech ||
+        excludedQuestionRef.current === last.content);
+
+    stopListening();
+    cancelSpeak();
+    excludedQuestionRef.current = excludeLastQuestion ? last.content : null;
+    endedRef.current = true;
+    onEnd(excludeLastQuestion ? { excludeLastQuestion: true } : undefined);
+  }
+
+  const answerTimerRail = answerTimerVisible ? (
+    <aside
+      className={`answer-timer-rail ${answerTimerLow ? "is-low" : ""}`}
+      aria-label="本题回答时间"
+    >
+      <span className="answer-timer-label" aria-hidden="true">
+        回答时间
+      </span>
+      <div
+        className="answer-timer-track"
+        role="progressbar"
+        aria-label="本题剩余回答时间"
+        aria-valuemin={0}
+        aria-valuemax={answerTimerTotal}
+        aria-valuenow={answerTimerRemaining}
+        aria-valuetext={`剩余 ${answerTimerRemaining} 秒`}
+        aria-orientation="vertical"
+      >
+        <span
+          className="answer-timer-fill"
+          style={{ height: `${answerTimerPercent}%` }}
+        />
+        <span
+          className="answer-timer-thumb"
+          aria-hidden="true"
+          style={{ bottom: `${answerTimerPercent}%` }}
+        />
+      </div>
+      <span className="answer-timer-seconds" aria-hidden="true">
+        {answerTimerRemaining}s
+      </span>
+    </aside>
+  ) : null;
 
   return (
     <div
@@ -323,6 +490,7 @@ export default function InterviewStep({
             )}
 
             {error && <p className="error voice-error">{error}</p>}
+            {answerTimerRail}
           </section>
 
           <section className="voice-transcript" aria-label="语音转文字">
@@ -419,6 +587,7 @@ export default function InterviewStep({
             <aside className="side-panel">
               <InterviewerAvatar stressMode={stressMode} size="sm" />
             </aside>
+            {answerTimerRail}
           </div>
 
           <section
@@ -448,7 +617,7 @@ export default function InterviewStep({
             </p>
             <button
               className="send-button"
-              onClick={() => onSend(input)}
+              onClick={() => submitAnswer(input)}
               disabled={loading || reportLoading || !input.trim()}
             >
               {loading ? "AI 思考中..." : "发送回答"}
@@ -461,7 +630,7 @@ export default function InterviewStep({
       <footer className="end-area">
         <button
           className="end-button"
-          onClick={onEnd}
+          onClick={handleManualEnd}
           disabled={loading || reportLoading || messages.length === 0}
         >
           {reportLoading ? "正在生成报告..." : "结束面试并生成报告"}

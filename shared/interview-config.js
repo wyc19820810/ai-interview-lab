@@ -34,6 +34,7 @@ export const DIFFICULTY_OPTIONS = [
     label: "低（基础概念）",
     rule: "聚焦基础概念，问题简单直接，不涉及复杂场景。",
     voiceLimit: 60,
+    textAnswerLimit: 90,
     textLimit: 100,
   },
   {
@@ -41,6 +42,7 @@ export const DIFFICULTY_OPTIONS = [
     label: "中（项目应用与常见原理）",
     rule: "聚焦项目应用和常见原理，考察候选人对知识的实际运用。",
     voiceLimit: 120,
+    textAnswerLimit: 180,
     textLimit: 200,
   },
   {
@@ -48,6 +50,7 @@ export const DIFFICULTY_OPTIONS = [
     label: "高（底层源码与性能优化）",
     rule: "聚焦底层源码、复杂场景处理与性能优化，问题要有深度和挑战性。",
     voiceLimit: 180,
+    textAnswerLimit: 270,
     textLimit: 300,
   },
 ];

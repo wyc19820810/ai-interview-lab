@@ -92,6 +92,18 @@ function getElapsedSeconds(startedAt, endedAt) {
   return Math.round((end - start) / 1000);
 }
 
+function createEmptyInterviewReport() {
+  return {
+    knowledge: 0,
+    experience: 0,
+    communication: 0,
+    logic: 0,
+    match: 0,
+    totalScore: 0,
+    feedback: "本场面试尚未完成任何回答，暂无评分。",
+  };
+}
+
 export default function Home() {
   const [step, setStep] = useState(STEPS.WELCOME);
   const [nickname, setNickname] = useState("");
@@ -365,7 +377,10 @@ export default function Home() {
     }
   }
 
-  async function persistInterview(result, { plan = null, endedAt = null } = {}) {
+  async function persistInterview(
+    result,
+    { plan = null, endedAt = null, messagesOverride = null } = {}
+  ) {
     if (!result || !interviewId) {
       return null;
     }
@@ -380,7 +395,7 @@ export default function Home() {
         difficulty,
         stressMode,
         brainTeaser,
-        messages,
+        messages: Array.isArray(messagesOverride) ? messagesOverride : messages,
         report: result,
         resumeName: resumeSnapshot?.originalName || "",
         resumeText: resumeSnapshot?.text || "",
@@ -406,10 +421,17 @@ export default function Home() {
   }
 
   // 结束面试：生成报告后进入报告导航页（手动点击 / 超时 / 答完 都走这里）
-  async function handleEndInterview() {
+  async function handleEndInterview(options = {}) {
+    const { excludeLastQuestion = false } = options || {};
     if (loading || reportLoading || messages.length === 0) {
       return;
     }
+
+    const lastMessage = messages[messages.length - 1];
+    const scoredMessages =
+      excludeLastQuestion && lastMessage?.role === "assistant"
+        ? messages.slice(0, -1)
+        : messages;
 
     const endedAt = new Date().toISOString();
     setInterviewEndedAt(endedAt);
@@ -417,9 +439,17 @@ export default function Home() {
     setError("");
 
     try {
+      if (scoredMessages.length === 0) {
+        setReport(createEmptyInterviewReport());
+        setMessages([]);
+        setReportTab(null);
+        setStep(STEPS.REPORT_LANDING);
+        return;
+      }
+
       const result = await requestReport(
         position,
-        messages,
+        scoredMessages,
         resumeSnapshot?.text || ""
       );
       setReport(result);
@@ -443,7 +473,11 @@ export default function Home() {
       }
 
       setReportTab(null);
-      await persistInterview(result, { endedAt });
+      setMessages(scoredMessages);
+      await persistInterview(result, {
+        endedAt,
+        messagesOverride: scoredMessages,
+      });
       setStep(STEPS.REPORT_LANDING);
     } catch (requestError) {
       setError(requestError.message);
