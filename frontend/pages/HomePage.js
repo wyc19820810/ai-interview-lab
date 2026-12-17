@@ -179,7 +179,7 @@ export default function Home() {
     return { difficulty, stressMode, brainTeaser, englishMode };
   }
 
-  // 品牌首页「登录」进入登录页；已有登录会话时先进入简历步骤
+  // 品牌首页按登录状态显示「登录」或「进入面试」
   function handleStart() {
     setPosition("");
     setResumeSnapshot(null);
@@ -201,6 +201,12 @@ export default function Home() {
 
     setNickname(name);
     setLogoutError("");
+    resetSession();
+    setPosition("");
+    setDifficulty("中");
+    setStressMode(false);
+    setBrainTeaser(false);
+    setEnglishMode(false);
     setResumeSnapshot(null);
     setStep(STEPS.RESUME);
   }
@@ -237,6 +243,12 @@ export default function Home() {
     setResumeSnapshot(null);
     setStep(STEPS.LOGIN);
     setLoggingOut(false);
+  }
+
+  // 切换账号时保留当前会话：若未登录其他账号便返回首页，仍可用原账号继续
+  function handleSwitchAccount() {
+    setLogoutError("");
+    setStep(STEPS.LOGIN);
   }
 
   function handleSelectPosition(selected) {
@@ -677,7 +689,14 @@ export default function Home() {
   }
 
   if (step === STEPS.WELCOME) {
-    return <WelcomeStep onStart={handleStart} />;
+    return (
+      <WelcomeStep
+        onStart={handleStart}
+        loggedIn={Boolean(nickname)}
+        nickname={nickname}
+        onSwitchAccount={handleSwitchAccount}
+      />
+    );
   }
 
   if (step === STEPS.LOGIN) {

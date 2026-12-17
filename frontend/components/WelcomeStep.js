@@ -1,11 +1,29 @@
 "use client";
 
-export default function WelcomeStep({ onStart }) {
+export default function WelcomeStep({
+  onStart,
+  loggedIn = false,
+  nickname = "",
+  onSwitchAccount,
+}) {
   return (
     <div
       data-welcome-screen
-      className="flex min-h-screen w-full items-center justify-center bg-gray-50 px-6 py-12"
+      className="relative flex min-h-screen w-full items-center justify-center bg-gray-50 px-6 py-12"
     >
+      {loggedIn && nickname ? (
+        <div className="absolute right-4 top-4 flex max-w-[42vw] items-center gap-1 whitespace-nowrap text-sm text-gray-500 sm:right-6 sm:top-6">
+          <span className="hidden shrink-0 text-gray-400 sm:inline">
+            登录账号：
+          </span>
+          <span
+            className="min-w-0 truncate font-medium text-gray-700"
+            title={nickname}
+          >
+            {nickname}
+          </span>
+        </div>
+      ) : null}
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center text-center">
         <p className="text-xs font-medium tracking-[0.25em] text-gray-400">
           AI MOCK INTERVIEW
@@ -24,8 +42,17 @@ export default function WelcomeStep({ onStart }) {
           onClick={() => onStart()}
           className="mt-10 rounded-full bg-black px-12 py-3.5 text-base font-medium text-white transition hover:bg-gray-800"
         >
-          登录
+          {loggedIn ? "进入面试" : "登录"}
         </button>
+        {loggedIn && onSwitchAccount ? (
+          <button
+            type="button"
+            onClick={() => onSwitchAccount()}
+            className="mt-4 cursor-pointer border-0 bg-transparent p-0 text-sm font-medium text-gray-500 underline underline-offset-4 transition hover:text-gray-900"
+          >
+            切换账号
+          </button>
+        ) : null}
       </div>
     </div>
   );
