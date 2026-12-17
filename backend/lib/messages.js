@@ -52,6 +52,34 @@ export function validateInterviewMessages(
 export function normalizeInterviewMessages(messages) {
   return messages.map((message) => ({
     role: message.role,
-    content: message.content.trim(),
+    content:
+      message.role === "assistant"
+        ? normalizeInterviewReply(message.content)
+        : message.content.trim(),
   }));
+}
+
+// Interview bubbles render plain text, so Markdown bold markers must not leak
+// into the candidate-facing reply. Keep code spans and fenced blocks untouched
+// (for example `**kwargs`, `2 ** 3`, or `src/**/*`).
+export function normalizeInterviewReply(content) {
+  const text = typeof content === "string" ? content : "";
+
+  if (!text.includes("**")) {
+    return text;
+  }
+
+  return text
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
+    .map((segment, index) => {
+      if (index % 2 === 1) {
+        return segment;
+      }
+
+      return segment.replace(
+        /(?<![\w*])\*\*([^*\n]*?[A-Za-z\u4e00-\u9fff][^*\n]*?)\*\*(?![\w*])/g,
+        "$1"
+      );
+    })
+    .join("");
 }

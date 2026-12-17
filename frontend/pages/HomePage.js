@@ -83,6 +83,15 @@ function createInterviewId() {
   return `interview-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function getElapsedSeconds(startedAt, endedAt) {
+  const start = new Date(startedAt).getTime();
+  const end = new Date(endedAt).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    return 0;
+  }
+  return Math.round((end - start) / 1000);
+}
+
 export default function Home() {
   const [step, setStep] = useState(STEPS.WELCOME);
   const [nickname, setNickname] = useState("");
@@ -402,6 +411,8 @@ export default function Home() {
       return;
     }
 
+    const endedAt = new Date().toISOString();
+    setInterviewEndedAt(endedAt);
     setReportLoading(true);
     setError("");
 
@@ -431,8 +442,6 @@ export default function Home() {
         // 忽略排行榜写入失败
       }
 
-      const endedAt = new Date().toISOString();
-      setInterviewEndedAt(endedAt);
       setReportTab(null);
       await persistInterview(result, { endedAt });
       setStep(STEPS.REPORT_LANDING);
@@ -754,6 +763,14 @@ export default function Home() {
         onViewReport={() => goToReport("report")}
         onViewPlan={() => goToReport("plan")}
         onSkip={() => setStep(STEPS.NEXT_ACTIONS)}
+        score={report?.totalScore ?? 0}
+        answeredCount={
+          messages.filter((message) => message.role === "user").length
+        }
+        elapsedSeconds={getElapsedSeconds(
+          interviewStartedAt,
+          interviewEndedAt
+        )}
         historySaved={Boolean(historyRecordId)}
         historySaving={historySaving}
         historySaveError={historySaveError}

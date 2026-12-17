@@ -8,6 +8,7 @@ import {
 } from "../../shared/interview-config";
 import {
   normalizeInterviewMessages,
+  normalizeInterviewReply,
   validateInterviewMessages,
 } from "../lib/messages";
 import { buildResumeReference } from "../lib/resume-context";
@@ -122,6 +123,7 @@ export async function POST(request) {
     "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
     "面试应覆盖技术知识、项目经历深挖、场景题、行为题四类；若当前对话尚未覆盖某类，请结合候选题和候选人简历优先安排。",
     "之后根据候选人的每次回答先简短评价，再进行追问。每次只问一个问题，不要一次提出多个问题。",
+    "你的回复会直接作为纯文本面试气泡展示。请使用自然语言纯文本，不要使用任何 Markdown 语法（例如 **加粗**、__下划线__、# 标题、反引号、代码块、列表标记）；不要用 ** 等符号包裹问题、关键词或评价。",
     isEnglish
       ? "本场为全英文面试。候选人的昵称除外，开场问候、评价、追问和所有面向候选人的问题都必须使用自然、地道的英文，并明确要求候选人用英文回答。不得输出中文题干或中文点评；即使题库、简历、岗位评估或知识库资料为中文，也只能用英文转述和提问。如果候选人用中文回答，请先用英文简短提醒其使用英文回答，再继续以英文面试。"
       : "全程使用中文，围绕岗位相关技能提问，并根据完整对话历史保持上下文连贯。",
@@ -149,5 +151,5 @@ export async function POST(request) {
     return Response.json({ error: result.error }, { status: result.status });
   }
 
-  return Response.json({ reply: result.content });
+  return Response.json({ reply: normalizeInterviewReply(result.content) });
 }

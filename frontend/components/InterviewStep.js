@@ -52,6 +52,7 @@ export default function InterviewStep({
   const dark = stressMode;
   const [voiceMode, setVoiceMode] = useState(false);
   const speechLanguage = englishMode ? "en-US" : "zh-CN";
+  const [lastSpeechTranscript, setLastSpeechTranscript] = useState("");
 
   const { voiceLimit, textLimit } = getDifficulty(difficulty);
 
@@ -79,7 +80,10 @@ export default function InterviewStep({
     stopListening,
     setStatus,
   } = useSpeech({
-    onFinalResult: (text) => onSend(text),
+    onFinalResult: (text) => {
+      setLastSpeechTranscript(text);
+      onSend(text);
+    },
     maxDuration: voiceLimit,
     language: speechLanguage,
     // AI 朗读结束后，自动开启持续监听（仿真模式下无需手动点击）
@@ -195,6 +199,7 @@ export default function InterviewStep({
   }, [messages, voiceMode, loading]);
 
   const badgeBase = "rounded-full px-3 py-1 text-xs font-medium";
+  const displayedSpeech = (interimText || lastSpeechTranscript || "").trim();
   const toggleBtn = (active) =>
     `px-3 py-1 text-xs font-medium transition ${
       active
@@ -207,7 +212,11 @@ export default function InterviewStep({
     }`;
 
   return (
-    <div className={`interview-page ${dark ? "interview-dark" : ""}`}>
+    <div
+      className={`interview-page ${!voiceMode ? "text-interview-page" : ""} ${
+        dark ? "interview-dark" : ""
+      }`}
+    >
       <header className="topbar">
         <div className="flex items-center gap-3">
           <div>
@@ -283,45 +292,59 @@ export default function InterviewStep({
       </header>
 
       {voiceMode ? (
-        <section className="voice-panel" aria-label="语音面试">
-          <InterviewerAvatar stressMode={stressMode} size="lg" />
+        <>
+          <section className="voice-panel" aria-label="语音面试">
+            <InterviewerAvatar stressMode={stressMode} size="lg" />
 
-          {!supported && (
-            <p className="voice-warning">
-              当前浏览器不支持语音识别，请使用 Chrome 或 Edge 浏览器，并允许麦克风权限。
+            {!supported && (
+              <p className="voice-warning">
+                当前浏览器不支持语音识别，请使用 Chrome 或 Edge 浏览器，并允许麦克风权限。
+              </p>
+            )}
+
+            <p className="voice-status">
+              {loading
+                ? "面试官正在思考..."
+                : status || (listening ? "正在聆听你的回答..." : "请开始回答")}
             </p>
-          )}
 
-          <p className="voice-status">
-            {loading
-              ? "面试官正在思考..."
-              : status || (listening ? "正在聆听你的回答..." : "请开始回答")}
-          </p>
+            {listening && (
+              <div className="voice-wave" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            )}
 
-          {listening && (
-            <div className="voice-wave" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-              <span />
+            {answerRemaining !== null && (
+              <p className="answer-countdown">剩余时间：{answerRemaining} 秒</p>
+            )}
+
+            {error && <p className="error voice-error">{error}</p>}
+          </section>
+
+          <section className="voice-transcript" aria-label="语音转文字">
+            <div className="voice-transcript-head">
+              <span>语音转文字</span>
+              {listening && (
+                <span className="voice-transcript-live">正在识别…</span>
+              )}
             </div>
-          )}
-
-          {interimText && (
-            <p className="voice-interim" aria-live="polite">
-              {interimText}
+            <p
+              className={`voice-transcript-text ${
+                displayedSpeech ? "" : "voice-transcript-placeholder"
+              }`}
+              aria-live="polite"
+            >
+              {displayedSpeech || "您说出的话会显示在这里"}
             </p>
-          )}
-
-          {answerRemaining !== null && (
-            <p className="answer-countdown">剩余时间：{answerRemaining} 秒</p>
-          )}
-
-          {error && <p className="error voice-error">{error}</p>}
-        </section>
+          </section>
+        </>
       ) : (
-        <div className="chat-layout">
+        <>
+          <div className="chat-layout text-chat-layout">
           <section className="messages" aria-label="面试对话记录" aria-live="polite">
             {messages.length === 0 && !loading && (
               <p className="empty">面试官正在准备第一道问题...</p>
@@ -393,42 +416,46 @@ export default function InterviewStep({
             )}
           </section>
 
-          <aside className="side-panel">
-            <InterviewerAvatar stressMode={stressMode} size="sm" />
+            <aside className="side-panel">
+              <InterviewerAvatar stressMode={stressMode} size="sm" />
+            </aside>
+          </div>
 
-            <section className="composer" aria-label="回答区域">
-              <h2>你的回答</h2>
-              <textarea
-                className="input"
-                rows={12}
-                value={input}
-                maxLength={textLimit}
-                onChange={(event) => setInput(event.target.value.slice(0, textLimit))}
-                placeholder={
-                  englishMode
-                    ? "Please answer in English..."
-                    : "请输入你的回答..."
-                }
-              />
-              <p
-                className={`char-counter ${
-                  input.length >= textLimit ? "char-full" : ""
-                }`}
-              >
-                已输入 {input.length}/{textLimit} 字
-                {input.length >= textLimit ? "（字数已满）" : ""}
-              </p>
-              <button
-                className="send-button"
-                onClick={() => onSend(input)}
-                disabled={loading || reportLoading || !input.trim()}
-              >
-                {loading ? "AI 思考中..." : "发送回答"}
-              </button>
-              {error && <p className="error">{error}</p>}
-            </section>
-          </aside>
-        </div>
+          <section
+            className="composer composer-bottom"
+            aria-label="回答区域"
+          >
+            <h2>你的回答</h2>
+            <textarea
+              className="input"
+              rows={3}
+              value={input}
+              maxLength={textLimit}
+              onChange={(event) => setInput(event.target.value.slice(0, textLimit))}
+              placeholder={
+                englishMode
+                  ? "Please answer in English..."
+                  : "请输入你的回答..."
+              }
+            />
+            <p
+              className={`char-counter ${
+                input.length >= textLimit ? "char-full" : ""
+              }`}
+            >
+              已输入 {input.length}/{textLimit} 字
+              {input.length >= textLimit ? "（字数已满）" : ""}
+            </p>
+            <button
+              className="send-button"
+              onClick={() => onSend(input)}
+              disabled={loading || reportLoading || !input.trim()}
+            >
+              {loading ? "AI 思考中..." : "发送回答"}
+            </button>
+            {error && <p className="error">{error}</p>}
+          </section>
+        </>
       )}
 
       <footer className="end-area">

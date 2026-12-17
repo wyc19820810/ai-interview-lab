@@ -8,13 +8,46 @@ export default function ReportLandingStep({
   historySaving,
   historySaveError,
   onRetrySave,
+  score = 0,
+  answeredCount = 0,
+  elapsedSeconds = 0,
 }) {
+  const numericScore = Number(score);
+  const scoreText = Number.isFinite(numericScore)
+    ? String(Math.round(numericScore * 100) / 100)
+    : "0";
+  const safeAnsweredCount = Math.max(0, Math.trunc(Number(answeredCount) || 0));
+  const totalSeconds = Math.max(0, Math.round(Number(elapsedSeconds) || 0));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const elapsedText = `${minutes} 分 ${String(seconds).padStart(2, "0")} 秒`;
+
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5 text-center">
         <div className="text-5xl">🎉</div>
         <h1 className="mt-4 text-2xl font-bold text-gray-900">面试已结束！</h1>
         <p className="mt-2 text-sm text-gray-500">请选择您的下一步操作</p>
+
+        <div className="mt-6 rounded-2xl border border-gray-200 bg-gray-50 px-5 py-6">
+          <p className="text-sm font-medium tracking-wide text-gray-500">
+            您的得分
+          </p>
+          <p className="mt-2 text-5xl font-bold leading-none tracking-tight text-gray-900 sm:text-6xl">
+            {scoreText}
+            <span className="ml-2 align-baseline text-base font-medium text-gray-500">
+              / 100
+            </span>
+          </p>
+          <p className="mt-4 text-sm text-gray-600 sm:text-base">
+            本次已答{" "}
+            <span className="font-semibold text-gray-900">
+              {safeAnsweredCount}
+            </span>{" "}
+            道题，用时{" "}
+            <span className="font-semibold text-gray-900">{elapsedText}</span>
+          </p>
+        </div>
 
         {historySaveError ? (
           <div className="mt-5 flex flex-col gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
