@@ -120,6 +120,7 @@ export default function Home() {
   const [notes, setNotes] = useState([]);
   const [activeNoteId, setActiveNoteId] = useState(null);
   const [notesReady, setNotesReady] = useState(false);
+  const [notesSaveError, setNotesSaveError] = useState("");
 
   // 页面刷新后向后端确认会话，保持真实登录状态
   useEffect(() => {
@@ -165,7 +166,12 @@ export default function Home() {
     if (!notesReady) {
       return;
     }
-    saveNotesStore(notes, activeNoteId);
+    const saved = saveNotesStore(notes, activeNoteId);
+    setNotesSaveError(
+      saved
+        ? ""
+        : "自动保存失败：浏览器本地存储空间不足或被禁用，请删除部分图片/笔记后再试。"
+    );
   }, [notes, activeNoteId, notesReady]);
 
   function currentConfig() {
@@ -763,6 +769,7 @@ export default function Home() {
         notes={notes}
         activeNoteId={activeNoteId}
         ready={notesReady}
+        saveError={notesSaveError}
         onSelect={handleSelectNote}
         onCreate={handleCreateNote}
         onChangeContent={handleChangeNoteContent}

@@ -56,6 +56,10 @@ export function htmlToPlainText(value) {
     .trim();
 }
 
+function hasImageContent(value) {
+  return /<img\b[^>]*>/i.test(String(value ?? ""));
+}
+
 function truncateText(value, maxLength) {
   const chars = Array.from(String(value || "").trim());
   if (chars.length <= maxLength) {
@@ -75,11 +79,16 @@ export function getNoteTitle(note) {
     .map((line) => line.trim())
     .find(Boolean);
 
-  return truncateText(firstLine || "无标题笔记", 32);
+  if (firstLine) {
+    return truncateText(firstLine, 32);
+  }
+
+  return hasImageContent(note?.content) ? "图片笔记" : "无标题笔记";
 }
 
 export function getNotePreview(note) {
   const question = String(note?.question || "").trim();
+  const imageOnly = hasImageContent(note?.content);
   const lines = htmlToPlainText(note?.content)
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -89,11 +98,17 @@ export function getNotePreview(note) {
     const preview = lines.join(" ").trim();
     return preview && preview !== question
       ? truncateText(preview, 54)
-      : "点击继续编辑";
+      : imageOnly
+        ? "包含图片，点击继续编辑"
+        : "点击继续编辑";
   }
 
   const preview = lines.slice(1).join(" ").trim();
-  return preview ? truncateText(preview, 54) : "点击继续编辑";
+  if (preview) {
+    return truncateText(`${imageOnly ? "[图片] " : ""}${preview}`, 54);
+  }
+
+  return imageOnly ? "包含图片，点击继续编辑" : "点击继续编辑";
 }
 
 export function getNoteQuestionHeading(note) {
@@ -107,7 +122,10 @@ export function getNoteQuestionHeading(note) {
 }
 
 export function noteHasContent(note) {
-  return htmlToPlainText(note?.content).length > 0;
+  return (
+    htmlToPlainText(note?.content).length > 0 ||
+    hasImageContent(note?.content)
+  );
 }
 
 function normalizeNote(value, fallbackTime) {
@@ -206,7 +224,7 @@ export function loadNotesStore() {
 
 export function saveNotesStore(notes, activeId) {
   if (typeof window === "undefined") {
-    return;
+    return false;
   }
 
   try {
@@ -218,7 +236,9 @@ export function saveNotesStore(notes, activeId) {
         notes: Array.isArray(notes) ? notes : [],
       })
     );
+    return true;
   } catch (error) {
     // 存储空间不足或隐私模式不允许写入时静默失败
+    return false;
   }
 }

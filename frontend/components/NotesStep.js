@@ -15,6 +15,7 @@ export default function NotesStep({
   notes = [],
   activeNoteId,
   ready = true,
+  saveError = "",
   onSelect,
   onCreate,
   onChangeContent,
@@ -47,7 +48,7 @@ export default function NotesStep({
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
               左侧是过往笔记，点击即可打开继续编辑；所有修改都会自动保存在当前浏览器。
-              导出 PDF 时只包含当前打开的笔记。
+              支持文字颜色、背景高亮和插入图片；导出 PDF 时只包含当前打开的笔记。
             </p>
           </div>
 
@@ -157,8 +158,13 @@ export default function NotesStep({
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-gray-400">
-                      已自动保存到当前浏览器
+                    <span
+                      role={saveError ? "alert" : "status"}
+                      className={`text-xs ${
+                        saveError ? "text-red-600" : "text-gray-400"
+                      }`}
+                    >
+                      {saveError || "已自动保存到当前浏览器"}
                     </span>
                     <span className="no-pdf text-xs text-gray-400">
                       导出 PDF 仅包含当前笔记及其标题

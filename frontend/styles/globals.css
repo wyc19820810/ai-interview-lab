@@ -651,6 +651,14 @@ textarea:disabled {
   font-style: normal;
 }
 
+.rich-editor .ql-editor img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px auto;
+  border-radius: 8px;
+}
+
 /* 星标自动生成的笔记块（在编辑器内渲染） */
 .rich-editor .note-block {
   margin: 0 0 16px;
