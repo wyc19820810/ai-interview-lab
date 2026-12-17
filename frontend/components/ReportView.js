@@ -8,7 +8,10 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from "recharts";
-import { SCORE_DIMENSIONS } from "../../shared/interview-config";
+import {
+  getPositionEvaluation,
+  SCORE_DIMENSIONS,
+} from "../../shared/interview-config";
 
 function InterviewRadar({ report }) {
   const chartData = SCORE_DIMENSIONS.map((dimension) => ({
@@ -34,10 +37,12 @@ function InterviewRadar({ report }) {
   );
 }
 
-export default function ReportView({ report }) {
+export default function ReportView({ report, position }) {
   if (!report) {
     return <p className="empty">暂无报告数据。</p>;
   }
+
+  const evaluation = getPositionEvaluation(position);
 
   return (
     <div className="report-body">
@@ -52,19 +57,42 @@ export default function ReportView({ report }) {
         <p className="total-label">综合得分</p>
 
         <ul className="score-list">
-          {SCORE_DIMENSIONS.map((dimension) => (
-            <li key={dimension.key}>
-              <span className="score-name">{dimension.label}</span>
-              <div className="score-track">
-                <div
-                  className="score-bar"
-                  style={{ width: `${report[dimension.key]}%` }}
-                />
-              </div>
-              <strong>{report[dimension.key]}</strong>
-            </li>
-          ))}
+          {SCORE_DIMENSIONS.map((dimension) => {
+            const weight = Math.round(
+              (evaluation.weights[dimension.key] ?? dimension.weight) * 100
+            );
+
+            return (
+              <li key={dimension.key}>
+                <span className="score-name">
+                  {dimension.label}
+                  <span className="score-weight">{weight}%</span>
+                </span>
+                <div className="score-track">
+                  <div
+                    className="score-bar"
+                    style={{ width: `${report[dimension.key]}%` }}
+                  />
+                </div>
+                <strong>{report[dimension.key]}</strong>
+              </li>
+            );
+          })}
         </ul>
+
+        <div className="evaluation-focus">
+          <h3>岗位评估重点</h3>
+          <p>{evaluation.focus}</p>
+          <h3>岗位评分标准</h3>
+          <ul className="evaluation-criteria">
+            {SCORE_DIMENSIONS.map((dimension) => (
+              <li key={dimension.key}>
+                <strong>{dimension.label}：</strong>
+                {evaluation.criteria[dimension.key]}
+              </li>
+            ))}
+          </ul>
+        </div>
 
         <h3>AI 评价</h3>
         <p className="feedback">{report.feedback}</p>

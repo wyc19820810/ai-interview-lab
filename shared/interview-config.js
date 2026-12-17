@@ -1,15 +1,30 @@
 export const POSITIONS = [
   {
     value: "Web前端工程师",
-    desc: "HTML / CSS / JavaScript / React 等前端技术",
+    desc: "HTML / CSS / JavaScript / React 与前端工程化",
   },
   {
-    value: "Python数据工程师",
-    desc: "Python / 数据处理 / ETL / 数据分析",
+    value: "Python算法工程师",
+    desc: "Python / 算法与数据结构 / 数据分析 / 机器学习",
   },
 ];
 
 export const POSITION_VALUES = POSITIONS.map((item) => item.value);
+
+const POSITION_ALIASES = Object.freeze({
+  "Python数据工程师": "Python算法工程师",
+  "Python 数据工程师": "Python算法工程师",
+  "Python 算法工程师": "Python算法工程师",
+});
+
+export function normalizePosition(value) {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  const trimmed = value.trim();
+  return POSITION_ALIASES[trimmed] || trimmed;
+}
 
 export const DEFAULT_DIFFICULTY = "中";
 
@@ -55,10 +70,108 @@ export const SCORE_DIMENSIONS = [
   { key: "match", label: "岗位适配度", weight: 0.1 },
 ];
 
-export function calculateTotalScore(scores) {
+export const QUESTION_TYPE_OPTIONS = Object.freeze([
+  {
+    key: "technical",
+    label: "技术知识",
+    categories: ["概念定义题", "代码实现题", "对比辨析题", "原理机制题", "知识列举题"],
+  },
+  {
+    key: "project",
+    label: "项目经历深挖",
+    categories: ["项目经历深挖"],
+  },
+  {
+    key: "scenario",
+    label: "场景题",
+    categories: ["场景题", "情景模拟题"],
+  },
+  {
+    key: "behavior",
+    label: "行为题",
+    categories: ["行为题"],
+  },
+]);
+
+export function getQuestionTypeForCategory(category) {
+  return (
+    QUESTION_TYPE_OPTIONS.find((option) =>
+      option.categories.includes(category)
+    ) || null
+  );
+}
+
+const DEFAULT_POSITION_EVALUATION = Object.freeze({
+  focus: "结合岗位要求，综合考察知识基础、项目经验、表达能力、逻辑思维和岗位适配度。",
+  weights: Object.freeze({
+    knowledge: 0.3,
+    experience: 0.3,
+    communication: 0.15,
+    logic: 0.15,
+    match: 0.1,
+  }),
+  criteria: Object.freeze({
+    knowledge: "专业知识与岗位核心概念准确、成体系，能讲清原理和边界。",
+    experience: "项目经历真实具体，能说明目标、取舍、量化结果和个人贡献。",
+    communication: "表达清晰有条理，能确认需求、同步风险并推动协作。",
+    logic: "分析问题有假设、证据和验证路径，权衡合理。",
+    match: "能力结构与岗位要求和业务场景匹配，具备交付意识。",
+  }),
+});
+
+export const POSITION_EVALUATIONS = Object.freeze({
+  "Web前端工程师": Object.freeze({
+    focus:
+      "浏览器原理、HTML/CSS/JavaScript/TypeScript、React 与状态管理、前端工程化、性能与稳定性、线上问题排查和跨团队协作。",
+    weights: Object.freeze({
+      knowledge: 0.3,
+      experience: 0.3,
+      communication: 0.15,
+      logic: 0.15,
+      match: 0.1,
+    }),
+    criteria: Object.freeze({
+      knowledge: "前端基础扎实，能准确解释浏览器、网络、框架和工程化概念及其边界。",
+      experience: "前端项目贡献真实，能说明业务目标、技术取舍、量化结果和上线沉淀。",
+      communication: "能澄清需求、同步风险并推动设计、后端和测试协作，表达有条理。",
+      logic: "定位问题有假设和验证路径，能做性能、兼容性与稳定性权衡。",
+      match: "技术栈与前端岗位和业务场景匹配，具备工程交付意识。",
+    }),
+  }),
+  "Python算法工程师": Object.freeze({
+    focus:
+      "Python 语言与工程能力、数据结构与算法、数据处理与特征工程、机器学习/深度学习基础、模型评估与部署、问题拆解与实验验证。",
+    weights: Object.freeze({
+      knowledge: 0.3,
+      experience: 0.2,
+      communication: 0.1,
+      logic: 0.25,
+      match: 0.15,
+    }),
+    criteria: Object.freeze({
+      knowledge: "Python、算法与数据结构、数据分析/机器学习基础准确且成体系。",
+      experience: "算法或数据项目有真实问题、实验设计、指标对比和落地结果。",
+      communication: "能把技术问题、实验结论和业务影响讲清楚，主动确认边界。",
+      logic: "能拆解问题、设计方案、分析复杂度与误差来源，并用实验验证假设。",
+      match: "算法与数据能力符合岗位场景，具备工程化和持续迭代意识。",
+    }),
+  }),
+});
+
+export function getPositionEvaluation(value) {
+  return (
+    POSITION_EVALUATIONS[normalizePosition(value)] ||
+    DEFAULT_POSITION_EVALUATION
+  );
+}
+
+export function calculateTotalScore(scores, position) {
+  const evaluation = getPositionEvaluation(position);
   const weighted = SCORE_DIMENSIONS.reduce(
     (total, dimension) =>
-      total + (Number(scores?.[dimension.key]) || 0) * dimension.weight,
+      total +
+      (Number(scores?.[dimension.key]) || 0) *
+        (evaluation.weights[dimension.key] ?? dimension.weight),
     0
   );
 

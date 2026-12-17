@@ -226,6 +226,14 @@ textarea:disabled {
 .score-name {
   color: #444444;
   font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.score-weight {
+  color: #888888;
+  font-size: 11px;
 }
 
 .score-track {
@@ -257,6 +265,31 @@ textarea:disabled {
   line-height: 1.8;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.evaluation-focus {
+  margin-bottom: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eeeeee;
+}
+
+.evaluation-focus p {
+  margin: 0 0 12px;
+  color: #555555;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.evaluation-criteria {
+  margin: 0;
+  padding-left: 18px;
+  color: #666666;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.evaluation-criteria strong {
+  color: #333333;
 }
 
 @media (max-width: 800px) {

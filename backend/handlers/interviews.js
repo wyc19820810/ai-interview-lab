@@ -2,6 +2,7 @@ import { requireUser } from "../lib/auth";
 import { getPool } from "../lib/db";
 import {
   DIFFICULTY_OPTIONS,
+  normalizePosition,
   POSITION_VALUES,
 } from "../../shared/interview-config";
 import {
@@ -102,6 +103,7 @@ export async function POST(request) {
   const payload = body || {};
   const interviewId =
     typeof payload.interviewId === "string" ? payload.interviewId.trim() : "";
+  const normalizedPosition = normalizePosition(payload.position);
 
   if (
     !interviewId ||
@@ -111,7 +113,7 @@ export async function POST(request) {
     return noStoreJson({ error: "面试记录标识格式不正确。" }, { status: 400 });
   }
 
-  if (!POSITION_VALUES.includes(payload.position)) {
+  if (!POSITION_VALUES.includes(normalizedPosition)) {
     return noStoreJson({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
 
@@ -127,7 +129,10 @@ export async function POST(request) {
     return noStoreJson({ error: messageError }, { status: 400 });
   }
 
-  const reportResult = validateInterviewReport(payload.report);
+  const reportResult = validateInterviewReport(
+    payload.report,
+    normalizedPosition
+  );
 
   if (reportResult.error) {
     return noStoreJson({ error: reportResult.error }, { status: 400 });
@@ -185,7 +190,7 @@ export async function POST(request) {
                 started_at = ?, ended_at = ?
           WHERE id = ? AND user_id = ?`,
         [
-          payload.position,
+          normalizedPosition,
           payload.difficulty,
           payload.stressMode ? 1 : 0,
           payload.brainTeaser ? 1 : 0,
@@ -220,7 +225,7 @@ export async function POST(request) {
         [
           auth.user.id,
           interviewId,
-          payload.position,
+          normalizedPosition,
           payload.difficulty,
           payload.stressMode ? 1 : 0,
           payload.brainTeaser ? 1 : 0,

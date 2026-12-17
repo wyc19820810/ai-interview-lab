@@ -1,12 +1,25 @@
 import { requireUser } from "../lib/auth";
 import { requestDeepSeek } from "../lib/deepseek";
-import { getDifficulty, POSITION_VALUES } from "../../shared/interview-config";
+import {
+  getDifficulty,
+  getPositionEvaluation,
+  normalizePosition,
+  POSITION_VALUES,
+} from "../../shared/interview-config";
 import {
   normalizeInterviewMessages,
   validateInterviewMessages,
 } from "../lib/messages";
 import { buildResumeReference } from "../lib/resume-context";
 import { normalizeResumeContext } from "../../shared/resume-config";
+import {
+  buildQuestionBankPrompt,
+  getQuestionBankPromptContext,
+} from "../lib/question-bank";
+import {
+  buildKnowledgeBasePrompt,
+  getKnowledgeBasePromptContext,
+} from "../lib/knowledge-base";
 
 export async function POST(request) {
   const auth = await requireUser();
@@ -25,8 +38,9 @@ export async function POST(request) {
 
   const { position, difficulty, stressMode, brainTeaser, messages, resumeText } =
     body || {};
+  const normalizedPosition = normalizePosition(position);
 
-  if (!POSITION_VALUES.includes(position)) {
+  if (!POSITION_VALUES.includes(normalizedPosition)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
 
@@ -46,6 +60,7 @@ export async function POST(request) {
 
   const candidateName = auth.user.nickname;
   const difficultyOption = getDifficulty(difficulty);
+  const evaluation = getPositionEvaluation(normalizedPosition);
   const isStress = stressMode === true;
   const hasBrainTeaser = brainTeaser === true;
   const history = normalizeInterviewMessages(messages);
@@ -55,16 +70,46 @@ export async function POST(request) {
     : "语气温和、鼓励，对候选人回答得好的地方给予肯定，再自然地继续追问。";
 
   const brainTeaserRule = hasBrainTeaser
-    ? "在专业问题之外，穿插 1-2 道脑筋急转弯或开放性思维题，考察候选人的应变与创新思维。"
+    ? "在专业问题之外，结合脑洞题库候选题视情况穿插 1-2 道开放性思维题，考察候选人的应变与创新思维。"
     : "";
 
+  let questionBankReference = [];
+
+  try {
+    const questionBankContext = await getQuestionBankPromptContext({
+      position: normalizedPosition,
+      difficulty: difficultyOption.value,
+      brainTeaser: hasBrainTeaser,
+      messages: history,
+    });
+    questionBankReference = buildQuestionBankPrompt(questionBankContext);
+  } catch (error) {
+    console.error("读取题库候选题失败：", error);
+  }
+
+  let knowledgeBaseReference = [];
+
+  try {
+    const knowledgeBaseContext = await getKnowledgeBasePromptContext({
+      position: normalizedPosition,
+      messages: history,
+    });
+    knowledgeBaseReference = buildKnowledgeBasePrompt(knowledgeBaseContext);
+  } catch (error) {
+    console.error("读取本地知识库失败：", error);
+  }
+
   const systemPrompt = [
-    `你是一位资深${position}岗位面试官，正在面试候选人「${candidateName}」。`,
+    `你是一位资深${normalizedPosition}岗位面试官，正在面试候选人「${candidateName}」。`,
     `当前面试难度为「${difficultyOption.value}」：${difficultyOption.rule}`,
+    `岗位评估重点：${evaluation.focus}`,
     toneRule,
     brainTeaserRule,
     ...buildResumeReference(resume.text, "interview"),
+    ...questionBankReference,
+    ...knowledgeBaseReference,
     "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
+    "面试应覆盖技术知识、项目经历深挖、场景题、行为题四类；若当前对话尚未覆盖某类，请结合候选题和候选人简历优先安排。",
     "之后根据候选人的每次回答先简短评价，再进行追问。每次只问一个问题，不要一次提出多个问题。",
     "全程使用中文，围绕岗位相关技能提问，并根据完整对话历史保持上下文连贯。",
   ]

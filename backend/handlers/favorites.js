@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { requireUser } from "../lib/auth";
 import { getPool } from "../lib/db";
-import { POSITION_VALUES } from "../../shared/interview-config";
+import {
+  normalizePosition,
+  POSITION_VALUES,
+} from "../../shared/interview-config";
 import {
   MAX_FAVORITE_QUESTION_LENGTH,
   normalizeFavoriteQuestion,
@@ -10,6 +13,7 @@ import {
   noStoreJson,
   serviceError,
 } from "../lib/interview-records";
+import { attachQuestionBankAnswers } from "../lib/question-bank";
 
 const MAX_SOURCE_INTERVIEW_ID_LENGTH = 64;
 const INTERVIEW_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -40,6 +44,24 @@ function serializeFavorite(row) {
   };
 }
 
+async function withQuestionBankAnswers(favorites) {
+  try {
+    return await attachQuestionBankAnswers(favorites);
+  } catch (error) {
+    console.error("读取收藏题标准答案失败：", error);
+    return favorites.map((favorite) => ({
+      ...favorite,
+      answer: null,
+      scoring: null,
+      matchedQuestion: null,
+      answerBank: null,
+      answerBankLabel: "",
+      answerCategory: "",
+      answerDifficulty: "",
+    }));
+  }
+}
+
 export async function GET() {
   const auth = await requireUser();
 
@@ -57,7 +79,11 @@ export async function GET() {
       [auth.user.id]
     );
 
-    return noStoreJson({ favorites: rows.map(serializeFavorite) });
+    const favorites = await withQuestionBankAnswers(
+      rows.map(serializeFavorite)
+    );
+
+    return noStoreJson({ favorites });
   } catch (error) {
     return serviceError(error, "读取收藏题失败，请稍后再试。");
   }
@@ -89,11 +115,13 @@ export async function POST(request) {
     return noStoreJson({ error: "收藏的题目内容过长。" }, { status: 400 });
   }
 
-  const position =
-    typeof payload.position === "string" &&
-    POSITION_VALUES.includes(payload.position.trim())
-      ? payload.position.trim()
-      : null;
+  const normalizedPosition =
+    typeof payload.position === "string"
+      ? normalizePosition(payload.position)
+      : "";
+  const position = POSITION_VALUES.includes(normalizedPosition)
+    ? normalizedPosition
+    : null;
   const sourceInterviewId =
     typeof payload.interviewId === "string" ? payload.interviewId.trim() : "";
   const sourceMessageIndex = parseMessageIndex(payload.messageIndex);
@@ -141,7 +169,11 @@ export async function POST(request) {
       [auth.user.id, questionHash]
     );
 
-    return noStoreJson({ favorite: serializeFavorite(rows[0]) });
+    const [favorite] = await withQuestionBankAnswers([
+      serializeFavorite(rows[0]),
+    ]);
+
+    return noStoreJson({ favorite });
   } catch (error) {
     return serviceError(error, "收藏题目失败，请稍后再试。");
   }

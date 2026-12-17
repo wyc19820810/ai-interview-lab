@@ -58,7 +58,7 @@ export default function WatermarkPreview() {
               <div style={{ ...chip("#6d5efc", "#fff"), marginRight: 8 }}>开始面试</div>
               <div style={{ display: "flex", gap: 12, marginTop: 26 }}>
                 <div style={{ flex: 1, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "16px 12px", fontSize: 12, color: "#475569" }}>Web 前端工程师</div>
-                <div style={{ flex: 1, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "16px 12px", fontSize: 12, color: "#475569" }}>Python 数据工程师</div>
+                <div style={{ flex: 1, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "16px 12px", fontSize: 12, color: "#475569" }}>Python 算法工程师</div>
               </div>
             </div>
           </Frame>

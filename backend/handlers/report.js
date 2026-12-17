@@ -2,6 +2,8 @@ import { requireUser } from "../lib/auth";
 import { requestDeepSeek } from "../lib/deepseek";
 import {
   calculateTotalScore,
+  getPositionEvaluation,
+  normalizePosition,
   POSITION_VALUES,
   SCORE_DIMENSIONS,
 } from "../../shared/interview-config";
@@ -11,6 +13,10 @@ import {
 } from "../lib/messages";
 import { buildResumeReference } from "../lib/resume-context";
 import { normalizeResumeContext } from "../../shared/resume-config";
+import {
+  buildKnowledgeBasePrompt,
+  getKnowledgeBasePromptContext,
+} from "../lib/knowledge-base";
 
 function clampScore(value) {
   const score = Number(value);
@@ -54,8 +60,9 @@ export async function POST(request) {
   }
 
   const { position, messages, resumeText } = body || {};
+  const normalizedPosition = normalizePosition(position);
 
-  if (!POSITION_VALUES.includes(position)) {
+  if (!POSITION_VALUES.includes(normalizedPosition)) {
     return Response.json({ error: "请选择有效的面试岗位。" }, { status: 400 });
   }
 
@@ -74,20 +81,41 @@ export async function POST(request) {
   }
 
   const history = normalizeInterviewMessages(messages);
+  const evaluation = getPositionEvaluation(normalizedPosition);
   const scoreGuide = SCORE_DIMENSIONS.map(
-    (dimension) => `- ${dimension.key}：${dimension.label}`
+    (dimension) =>
+      `- ${dimension.key}：${dimension.label}——${evaluation.criteria[dimension.key]}`
   ).join("\n");
   const weightGuide = SCORE_DIMENSIONS.map(
-    (dimension) => `${dimension.key} 占 ${dimension.weight * 100}%`
+    (dimension) =>
+      `${dimension.key} 占 ${Math.round(
+        (evaluation.weights[dimension.key] ?? dimension.weight) * 100
+      )}%`
   ).join("、");
 
+  let knowledgeBaseReference = [];
+
+  try {
+    const knowledgeBaseContext = await getKnowledgeBasePromptContext({
+      position: normalizedPosition,
+      messages: history,
+    });
+    knowledgeBaseReference = buildKnowledgeBasePrompt(knowledgeBaseContext, {
+      mode: "report",
+    });
+  } catch (error) {
+    console.error("读取本地知识库失败：", error);
+  }
+
   const systemPrompt = [
-    `你是一位资深${position}岗位面试官，现在面试已经结束，请你根据完整面试记录为候选人打分。`,
+    `你是一位资深${normalizedPosition}岗位面试官，现在面试已经结束，请你根据完整面试记录为候选人打分。`,
+    `岗位评估重点：${evaluation.focus}`,
     "打分维度共 5 个，每个维度都是 0-100 的整数：",
     scoreGuide,
     `totalScore 为综合得分，按 ${weightGuide} 计算，结果保留 1 位小数。`,
     "feedback 为一段详细、具体、可执行的中文改进建议，结合候选人的真实回答，指出优点、不足和下一步提升方向。",
     ...buildResumeReference(resume.text, "report"),
+    ...knowledgeBaseReference,
     "严格只返回一个 JSON 对象，不要输出任何解释文字，不要使用 markdown 代码块。",
     'JSON 结构必须是：{"knowledge": 数字, "experience": 数字, "communication": 数字, "logic": 数字, "match": 数字, "totalScore": 数字, "feedback": "字符串"}',
   ].join("\n");
@@ -141,7 +169,7 @@ export async function POST(request) {
 
   return Response.json({
     ...scores,
-    totalScore: calculateTotalScore(scores),
+    totalScore: calculateTotalScore(scores, normalizedPosition),
     feedback,
   });
 }

@@ -1,6 +1,11 @@
 "use client";
 
-import { DIFFICULTY_OPTIONS } from "../../shared/interview-config";
+import {
+  DIFFICULTY_OPTIONS,
+  getPositionEvaluation,
+  QUESTION_TYPE_OPTIONS,
+  SCORE_DIMENSIONS,
+} from "../../shared/interview-config";
 
 function Toggle({ label, desc, checked, onChange }) {
   return (
@@ -41,11 +46,38 @@ export default function ConfigStep({
   entering,
   resumeName,
 }) {
+  const evaluation = getPositionEvaluation(position);
+  const weightSummary = SCORE_DIMENSIONS.map(
+    (dimension) =>
+      `${dimension.label} ${Math.round(
+        (evaluation.weights[dimension.key] ?? dimension.weight) * 100
+      )}%`
+  ).join(" · ");
+
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-xl ring-1 ring-black/5">
         <p className="text-sm text-gray-500">已选择岗位</p>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">{position}</h1>
+        <div className="mt-4 rounded-xl bg-gray-50 px-4 py-3">
+          <p className="text-xs font-medium text-gray-500">岗位评估重点</p>
+          <p className="mt-1 text-sm leading-6 text-gray-700">
+            {evaluation.focus}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {QUESTION_TYPE_OPTIONS.map((option) => (
+              <span
+                key={option.key}
+                className="rounded-full bg-white px-2.5 py-1 text-xs text-gray-600 ring-1 ring-gray-200"
+              >
+                {option.label}
+              </span>
+            ))}
+          </div>
+          <p className="mt-3 text-xs leading-5 text-gray-500">
+            评估权重：{weightSummary}
+          </p>
+        </div>
         <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-gray-50 px-4 py-3 text-sm">
           <span className="shrink-0 text-gray-600">面试简历</span>
           <span className="min-w-0 truncate font-medium text-gray-900">

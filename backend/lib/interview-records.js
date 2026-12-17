@@ -43,7 +43,7 @@ export function normalizeResumeName(value) {
   return value.trim().slice(0, 255);
 }
 
-export function validateInterviewReport(report) {
+export function validateInterviewReport(report, position) {
   if (!report || typeof report !== "object" || Array.isArray(report)) {
     return { error: "面试报告格式不正确。" };
   }
@@ -80,7 +80,7 @@ export function validateInterviewReport(report) {
   return {
     report: {
       ...scores,
-      totalScore: calculateTotalScore(scores),
+      totalScore: calculateTotalScore(scores, position),
       feedback,
     },
   };

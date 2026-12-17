@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS question_bank (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    bank VARCHAR(20) NOT NULL,
+    question_hash CHAR(64) NOT NULL,
+    question LONGTEXT NOT NULL,
+    answer LONGTEXT NOT NULL,
+    scoring LONGTEXT NULL,
+    section_name VARCHAR(100) NULL,
+    category VARCHAR(100) NULL,
+    difficulty VARCHAR(20) NULL,
+    source_order INT UNSIGNED NOT NULL,
+    source_number INT UNSIGNED NULL,
+    is_extra TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_question_bank_bank_hash (bank, question_hash),
+    KEY idx_question_bank_bank (bank),
+    KEY idx_question_bank_bank_difficulty (bank, difficulty),
+    KEY idx_question_bank_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

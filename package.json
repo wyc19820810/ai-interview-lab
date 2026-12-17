@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "db:init": "node --env-file=.env.local backend/scripts/init-db.js",
+    "db:seed-questions": "node --env-file-if-exists=.env.local backend/scripts/seed-question-bank.mjs",
     "db:seed-test": "node --env-file=.env.local backend/scripts/seed-test-user.mjs",
     "test:auth": "node --env-file-if-exists=.env.local backend/scripts/test-auth.mjs",
     "test:history": "node --env-file-if-exists=.env.local backend/scripts/test-history.mjs",
-    "test:favorites": "node --env-file-if-exists=.env.local backend/scripts/test-favorites.mjs"
+    "test:favorites": "node --env-file-if-exists=.env.local backend/scripts/test-favorites.mjs",
+    "test:question-bank": "node --env-file-if-exists=.env.local backend/scripts/test-question-bank.mjs",
+    "test:role-bank": "node --env-file-if-exists=.env.local backend/scripts/test-role-bank.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",

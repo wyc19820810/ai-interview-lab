@@ -291,7 +291,10 @@ export default function ReportCenterStep({
 
                   {activeTab === "report" ? (
                     <div className="mt-6">
-                      <ReportView report={detail.report} />
+                      <ReportView
+                        report={detail.report}
+                        position={detail.position}
+                      />
                     </div>
                   ) : (
                     <div className="plan-panel mt-6">

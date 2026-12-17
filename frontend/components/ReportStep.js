@@ -131,7 +131,7 @@ export default function ReportStep({
 
           <div className="mt-6">
             {tab === "report" ? (
-              <ReportView report={report} />
+              <ReportView report={report} position={position} />
             ) : (
               <div className="plan-panel">
                 {planLoading ? (

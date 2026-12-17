@@ -28,7 +28,8 @@ export default function FavoritesStep() {
                 收藏题
               </h1>
               <p className="mt-3 text-sm leading-6 text-gray-600">
-                在文字面试或面试记录中收藏的题目会保存在这里，方便集中复习。
+                在文字面试或面试记录中收藏的题目会保存在这里，方便集中复习；
+                命中题库的题目会同时显示标准答案。
               </p>
             </div>
             <PdfExportButton
@@ -87,6 +88,43 @@ export default function FavoritesStep() {
                       onClick={() => toggleFavorite(favorite.question)}
                     />
                   </div>
+                  {favorite.answer ? (
+                    <div className="mt-4 rounded-xl bg-gray-50 px-4 py-3">
+                      <p className="text-xs font-semibold text-gray-500">
+                        标准答案
+                      </p>
+                      <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
+                        {favorite.answer}
+                      </pre>
+                      {favorite.scoring ? (
+                        <>
+                          <p className="mt-4 text-xs font-semibold text-gray-500">
+                            评分标准
+                          </p>
+                          <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
+                            {favorite.scoring}
+                          </pre>
+                        </>
+                      ) : null}
+                      {favorite.answerBankLabel ||
+                      favorite.answerCategory ||
+                      favorite.answerDifficulty ? (
+                        <p className="mt-3 text-xs text-gray-400">
+                          {[
+                            favorite.answerBankLabel,
+                            favorite.answerCategory,
+                            favorite.answerDifficulty,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-gray-400">
+                      题库中暂未匹配到标准答案。
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
