@@ -19,15 +19,14 @@ import {
   requestPlan,
 } from "../lib/interview-api";
 import { saveInterview } from "../lib/interview-history-api";
+import { plainToHtml } from "../lib/notes";
 import {
-  buildNoteBlock,
-  plainToHtml,
-  updateNoteBlock,
-} from "../lib/notes";
-import {
-  LEADERBOARD_STORAGE_KEY,
-  NOTES_STORAGE_KEY,
-} from "../lib/storage-keys";
+  createBlankNote,
+  createNoteId,
+  loadNotesStore,
+  saveNotesStore,
+} from "../lib/memo-store";
+import { LEADERBOARD_STORAGE_KEY } from "../lib/storage-keys";
 
 const ReportStep = dynamic(() => import("../components/ReportStep"), {
   loading: () => <StepLoading />,
@@ -117,10 +116,9 @@ export default function Home() {
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState("");
 
-  // 全局星标笔记（跨面试保留）
+  // 全局笔记（含面试间“记心得”自动生成的笔记，跨面试保留）
   const [notes, setNotes] = useState([]);
-  // 富文本笔记正文（HTML），持久化到 localStorage
-  const [notesHtml, setNotesHtml] = useState("");
+  const [activeNoteId, setActiveNoteId] = useState(null);
   const [notesReady, setNotesReady] = useState(false);
 
   // 页面刷新后向后端确认会话，保持真实登录状态
@@ -154,31 +152,21 @@ export default function Home() {
     };
   }, []);
 
-  // 挂载时从 localStorage 恢复富文本笔记
+  // 挂载时读取结构化笔记；旧版单篇笔记会自动迁移为一条笔记
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(NOTES_STORAGE_KEY);
-      if (saved) {
-        setNotesHtml(saved);
-      }
-    } catch (error) {
-      // 忽略读取失败（如隐私模式）
-    } finally {
-      setNotesReady(true);
-    }
+    const store = loadNotesStore();
+    setNotes(store.notes);
+    setActiveNoteId(store.activeId);
+    setNotesReady(true);
   }, []);
 
-  // 富文本笔记变化时写入 localStorage（等首次读取完成后再写入，避免清空旧笔记）
+  // 笔记或当前选中项变化时写入 localStorage（首次读取完成后再写入）
   useEffect(() => {
     if (!notesReady) {
       return;
     }
-    try {
-      window.localStorage.setItem(NOTES_STORAGE_KEY, notesHtml);
-    } catch (error) {
-      // 忽略写入失败
-    }
-  }, [notesHtml, notesReady]);
+    saveNotesStore(notes, activeNoteId);
+  }, [notes, activeNoteId, notesReady]);
 
   function currentConfig() {
     return { difficulty, stressMode, brainTeaser };
@@ -535,46 +523,71 @@ export default function Home() {
 
   function handleAddNote(note) {
     // note.content 是心得弹窗里的纯文本，转成安全 HTML 存入富文本
+    const now = Date.now();
     const contentHtml = note.content
       ? plainToHtml(note.content)
       : plainToHtml(note.question);
 
-    const existingIndex = notes.findIndex(
+    const existing = notes.find(
       (item) =>
         item.interviewId === note.interviewId &&
         item.messageIndex === note.messageIndex
     );
 
-    if (existingIndex >= 0) {
-      const updated = [...notes];
-      updated[existingIndex] = {
-        ...updated[existingIndex],
-        question: note.question,
-        content: contentHtml,
-      };
-      setNotes(updated);
-      setNotesHtml((prev) =>
-        updateNoteBlock(prev, updated[existingIndex].id, contentHtml)
+    if (existing) {
+      setNotes((prev) =>
+        prev.map((item) =>
+          item.id === existing.id
+            ? {
+                ...item,
+                question: note.question,
+                content: contentHtml,
+                updatedAt: now,
+              }
+            : item
+        )
       );
-    } else {
-      const newNote = {
-        id: `note-${note.interviewId}-${Date.now()}-${notes.length}`,
-        interviewId: note.interviewId,
-        messageIndex: note.messageIndex,
-        question: note.question,
-        content: contentHtml,
-        position,
-        difficulty,
-        createdAt: Date.now(),
-      };
-      setNotes([...notes, newNote]);
-      setNotesHtml((prev) => prev + buildNoteBlock(newNote));
+      return;
     }
+
+    const newNote = {
+      id: createNoteId("note"),
+      interviewId: note.interviewId,
+      messageIndex: note.messageIndex,
+      question: note.question,
+      content: contentHtml,
+      position,
+      difficulty,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    setNotes((prev) => [newNote, ...prev]);
+    setActiveNoteId(newNote.id);
   }
 
-  // 富文本笔记保存：直接接收编辑器的 HTML 字符串
-  function handleSaveNotes(html) {
-    setNotesHtml(typeof html === "string" ? html : "");
+  function handleSelectNote(id) {
+    setActiveNoteId(id);
+  }
+
+  function handleCreateNote() {
+    const newNote = createBlankNote();
+    setNotes((prev) => [newNote, ...prev]);
+    setActiveNoteId(newNote.id);
+  }
+
+  function handleChangeNoteContent(id, html) {
+    setNotes((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              content: typeof html === "string" ? html : "",
+              updatedAt: Date.now(),
+            }
+          : item
+      )
+    );
   }
 
   function getHeaderActive() {
@@ -747,8 +760,12 @@ export default function Home() {
   if (step === STEPS.NOTES) {
     return withHeader(
       <NotesStep
-        value={notesHtml}
-        onSave={handleSaveNotes}
+        notes={notes}
+        activeNoteId={activeNoteId}
+        ready={notesReady}
+        onSelect={handleSelectNote}
+        onCreate={handleCreateNote}
+        onChangeContent={handleChangeNoteContent}
         onBack={closePage}
       />
     );

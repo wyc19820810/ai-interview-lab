@@ -26,12 +26,17 @@ export async function exportElementToPdf(element, baseFileName) {
     scale: Math.min(2, Math.max(1.25, window.devicePixelRatio || 1)),
     useCORS: true,
     logging: false,
-    ignoreElements: (node) =>
-      Boolean(
-        node?.classList && typeof node.classList.contains === "function"
-          ? node.classList.contains("no-pdf")
-          : false
-      ),
+    ignoreElements: (node) => {
+      if (!node?.classList || typeof node.classList.contains !== "function") {
+        return false;
+      }
+
+      return (
+        node.classList.contains("no-pdf") ||
+        node.classList.contains("ql-toolbar") ||
+        node.classList.contains("ql-tooltip")
+      );
+    },
   });
 
   if (!canvas.width || !canvas.height) {

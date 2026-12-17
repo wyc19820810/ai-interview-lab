@@ -37,7 +37,7 @@ export default function AppHeader({
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-        <div className="shrink-0">
+        <div className="order-1 shrink-0">
           <p className="text-sm font-black tracking-tight text-gray-900">
             AI 模拟面试
           </p>
@@ -47,7 +47,7 @@ export default function AppHeader({
         </div>
 
         <nav
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+          className="order-3 flex w-full min-w-0 flex-wrap items-center gap-1 sm:order-2 sm:w-auto sm:flex-1"
           aria-label="主导航"
         >
           {NAV_ITEMS.map((item) => {
@@ -60,7 +60,7 @@ export default function AppHeader({
                 type="button"
                 onClick={onClick}
                 aria-current={isActive ? "page" : undefined}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
                   isActive
                     ? "bg-black text-white"
                     : "text-gray-600 hover:bg-gray-100 hover:text-black"
@@ -72,7 +72,7 @@ export default function AppHeader({
           })}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-3">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-3 sm:order-3">
           <span
             className="max-w-32 truncate text-sm text-gray-500"
             title={nickname}
