@@ -17,6 +17,7 @@ function Toggle({ label, desc, checked, onChange }) {
       <button
         type="button"
         role="switch"
+        aria-label={label}
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
@@ -41,6 +42,8 @@ export default function ConfigStep({
   setStressMode,
   brainTeaser,
   setBrainTeaser,
+  englishMode,
+  setEnglishMode,
   onConfirm,
   onBack,
   entering,
@@ -116,6 +119,13 @@ export default function ConfigStep({
             desc="穿插脑筋急转弯与开放性思维题"
             checked={brainTeaser}
             onChange={setBrainTeaser}
+          />
+
+          <Toggle
+            label="全英文面试"
+            desc="问题与回答使用英文；语音模式用英语提问和识别"
+            checked={englishMode}
+            onChange={setEnglishMode}
           />
 
           <button

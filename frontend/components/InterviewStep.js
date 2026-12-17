@@ -35,6 +35,7 @@ export default function InterviewStep({
   difficulty,
   stressMode,
   brainTeaser,
+  englishMode,
   messages,
   loading,
   input,
@@ -50,6 +51,7 @@ export default function InterviewStep({
 }) {
   const dark = stressMode;
   const [voiceMode, setVoiceMode] = useState(false);
+  const speechLanguage = englishMode ? "en-US" : "zh-CN";
 
   const { voiceLimit, textLimit } = getDifficulty(difficulty);
 
@@ -79,6 +81,7 @@ export default function InterviewStep({
   } = useSpeech({
     onFinalResult: (text) => onSend(text),
     maxDuration: voiceLimit,
+    language: speechLanguage,
     // AI 朗读结束后，自动开启持续监听（仿真模式下无需手动点击）
     onSpeakEnd: () => {
       if (
@@ -266,6 +269,9 @@ export default function InterviewStep({
           {brainTeaser && (
             <span className={`${badgeBase} bg-amber-500 text-white`}>脑洞题</span>
           )}
+          {englishMode && (
+            <span className={`${badgeBase} bg-sky-600 text-white`}>全英文</span>
+          )}
           <button
             type="button"
             onClick={onBack}
@@ -398,7 +404,11 @@ export default function InterviewStep({
                 value={input}
                 maxLength={textLimit}
                 onChange={(event) => setInput(event.target.value.slice(0, textLimit))}
-                placeholder="请输入你的回答..."
+                placeholder={
+                  englishMode
+                    ? "Please answer in English..."
+                    : "请输入你的回答..."
+                }
               />
               <p
                 className={`char-counter ${

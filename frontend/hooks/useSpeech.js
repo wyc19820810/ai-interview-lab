@@ -13,13 +13,18 @@ function joinTranscript(parts) {
 
 /**
  * 浏览器 Web Speech API 封装：
- * - TTS：window.speechSynthesis 朗读（中文 zh-CN）
- * - ASR：SpeechRecognition / webkitSpeechRecognition 识别（中文 zh-CN）
+ * - TTS：window.speechSynthesis 朗读（按 language）
+ * - ASR：SpeechRecognition / webkitSpeechRecognition 识别（按 language）
  *   持续识别（continuous + interimResults），检测到停顿 3 秒自动提交；
  *   答题倒计时到点强制打断，提交已识别文字或兜底文案。
  * 全部做了浏览器兼容与 SSR 安全处理，仅在客户端初始化。
  */
-export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
+export function useSpeech({
+  onFinalResult,
+  maxDuration,
+  onSpeakEnd,
+  language = "zh-CN",
+}) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -48,6 +53,13 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
   onSpeakEndRef.current = onSpeakEnd;
   const maxDurationRef = useRef(maxDuration);
   maxDurationRef.current = maxDuration;
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const englishRef = useRef(
+    typeof language === "string" && language.toLowerCase().startsWith("en")
+  );
+  englishRef.current =
+    typeof language === "string" && language.toLowerCase().startsWith("en");
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current) {
@@ -152,12 +164,16 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
     if (submittedRef.current) return;
     setAnswerRemaining(0);
     setStatus("回答时间到，已自动提交");
-    submitTranscript("（面试者思考超时，未作回答）");
+    submitTranscript(
+      englishRef.current
+        ? "(No answer was provided before time ran out.)"
+        : "（面试者思考超时，未作回答）"
+    );
     stopRecognition();
   }, [clearAnswerTimer, submitTranscript, stopRecognition]);
 
-  // 预加载中文语音（部分浏览器需要等 voiceschanged）
-  const pickChineseVoice = useCallback(() => {
+  // 预加载当前语言语音（部分浏览器需要等 voiceschanged）
+  const pickVoice = useCallback(() => {
     if (typeof window === "undefined") {
       return null;
     }
@@ -166,9 +182,13 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
       return null;
     }
     const voices = synth.getVoices() || [];
+    const target = (languageRef.current || "zh-CN").toLowerCase();
+    const prefix = target.split("-")[0];
     return (
-      voices.find((voice) => voice.lang === "zh-CN") ||
-      voices.find((voice) => voice.lang && voice.lang.toLowerCase().startsWith("zh")) ||
+      voices.find((voice) => voice.lang?.toLowerCase() === target) ||
+      voices.find((voice) =>
+        voice.lang?.toLowerCase().startsWith(prefix)
+      ) ||
       null
     );
   }, []);
@@ -184,8 +204,8 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
       synth.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "zh-CN";
-      const voice = pickChineseVoice();
+      utterance.lang = languageRef.current || "zh-CN";
+      const voice = pickVoice();
       if (voice) {
         utterance.voice = voice;
       }
@@ -219,7 +239,7 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
         }
       }
     },
-    [pickChineseVoice]
+    [pickVoice]
   );
 
   const cancelSpeak = useCallback(() => {
@@ -337,7 +357,7 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
     answerActiveRef.current = false;
 
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = "zh-CN";
+    recognition.lang = languageRef.current || "zh-CN";
     recognition.interimResults = true;
     recognition.continuous = true;
     recognition.maxAlternatives = 1;
@@ -438,16 +458,22 @@ export function useSpeech({ onFinalResult, maxDuration, onSpeakEnd }) {
   }, []);
 
   useEffect(() => {
+    if (recognitionRef.current) {
+      recognitionRef.current.lang = language || "zh-CN";
+    }
+  }, [language]);
+
+  useEffect(() => {
     if (typeof window === "undefined" || !window.speechSynthesis) {
       return;
     }
     const synth = window.speechSynthesis;
-    const handler = () => pickChineseVoice();
+    const handler = () => pickVoice();
     synth.onvoiceschanged = handler;
     return () => {
       synth.onvoiceschanged = null;
     };
-  }, [pickChineseVoice]);
+  }, [pickVoice]);
 
   useEffect(() => {
     return () => {

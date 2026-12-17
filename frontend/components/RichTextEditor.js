@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 // 静态引入样式，确保被打包进客户端 bundle
 import "react-quill-new/dist/quill.snow.css";
 import { NOTE_IMAGE_ACCEPT, prepareNoteImage } from "../lib/note-images";
@@ -14,13 +14,43 @@ const ReactQuill = dynamic(() => import("react-quill-new"), {
   ),
 });
 
-const toolbarOptions = [
-  [{ header: [1, 2, 3, false] }],
-  ["bold", "italic", "underline", "strike"],
-  [{ color: [] }, { background: [] }],
-  [{ list: "ordered" }, { list: "bullet" }],
-  ["image"],
-  ["clean"],
+// 与 Quill Snow 主题默认调色板保持一致；背景选择单独列出以便追加“无高亮”选项
+const NOTE_BACKGROUND_COLORS = [
+  "#000000",
+  "#e60000",
+  "#ff9900",
+  "#ffff00",
+  "#008a00",
+  "#0066cc",
+  "#9933ff",
+  "#ffffff",
+  "#facccc",
+  "#ffebcc",
+  "#ffffcc",
+  "#cce8cc",
+  "#cce0f5",
+  "#ebd6ff",
+  "#bbbbbb",
+  "#f06666",
+  "#ffc266",
+  "#ffff66",
+  "#66b966",
+  "#66a3e0",
+  "#c285ff",
+  "#888888",
+  "#a10000",
+  "#b26b00",
+  "#b2b200",
+  "#006100",
+  "#0047b2",
+  "#6b24b2",
+  "#444444",
+  "#5c0000",
+  "#663d00",
+  "#666600",
+  "#003700",
+  "#002966",
+  "#3d1466",
 ];
 
 const formats = [
@@ -41,6 +71,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
   const selectionRef = useRef(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState("");
+  const toolbarId = `note-toolbar-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const openImagePicker = useCallback(() => {
     setImageError("");
@@ -50,14 +81,24 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
   const modules = useMemo(
     () => ({
       toolbar: {
-        container: toolbarOptions,
+        container: `#${toolbarId}`,
         handlers: {
           image: openImagePicker,
         },
       },
     }),
-    [openImagePicker]
+    [openImagePicker, toolbarId]
   );
+
+  const handleHistory = useCallback((action) => {
+    const editor = quillRef.current?.getEditor?.();
+    if (!editor?.history?.[action]) {
+      return;
+    }
+
+    editor.history[action]();
+    editor.focus();
+  }, []);
 
   const handleSelectionChange = useCallback((range) => {
     if (range) {
@@ -105,6 +146,95 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
 
   return (
     <div className="rich-editor">
+      <div
+        id={toolbarId}
+        className="ql-toolbar ql-snow"
+        role="toolbar"
+        aria-label="笔记格式工具栏"
+      >
+        <span className="ql-formats">
+          <select className="ql-header" aria-label="标题级别" />
+        </span>
+        <span className="ql-formats">
+          <button type="button" className="ql-bold" aria-label="加粗" />
+          <button type="button" className="ql-italic" aria-label="斜体" />
+          <button type="button" className="ql-underline" aria-label="下划线" />
+          <button type="button" className="ql-strike" aria-label="删除线" />
+        </span>
+        <span className="ql-formats">
+          <select className="ql-color" aria-label="文字颜色" />
+          <select
+            className="ql-background"
+            aria-label="突出显示颜色"
+            defaultValue=""
+          >
+            {NOTE_BACKGROUND_COLORS.map((color) => (
+              <option key={color} value={color} />
+            ))}
+            <option value="">无高亮</option>
+          </select>
+        </span>
+        <span className="ql-formats">
+          <button
+            type="button"
+            className="ql-list"
+            value="ordered"
+            aria-label="有序列表"
+          />
+          <button
+            type="button"
+            className="ql-list"
+            value="bullet"
+            aria-label="无序列表"
+          />
+        </span>
+        <span className="ql-formats">
+          <button type="button" className="ql-image" aria-label="插入图片" />
+        </span>
+        <span className="ql-formats">
+          <button
+            type="button"
+            className="note-history-button note-undo"
+            aria-label="撤销"
+            title="撤销（Ctrl+Z）"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => handleHistory("undo")}
+          >
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <polyline
+                className="ql-stroke"
+                points="7 4 3 8 7 12"
+              />
+              <path
+                className="ql-stroke"
+                d="M3 8h7a4 4 0 0 1 0 8H7"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="note-history-button note-redo"
+            aria-label="重做"
+            title="重做（Ctrl+Y）"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => handleHistory("redo")}
+          >
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <polyline
+                className="ql-stroke"
+                points="11 4 15 8 11 12"
+              />
+              <path
+                className="ql-stroke"
+                d="M15 8H8a4 4 0 0 0 0 8h3"
+              />
+            </svg>
+          </button>
+        </span>
+        <span className="ql-formats">
+          <button type="button" className="ql-clean" aria-label="清除格式" />
+        </span>
+      </div>
       <ReactQuill
         ref={quillRef}
         theme="snow"

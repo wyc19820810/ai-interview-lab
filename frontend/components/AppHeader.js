@@ -1,6 +1,7 @@
 "use client";
 
 const NAV_ITEMS = [
+  { key: "home", label: "首页", handler: "onGoHome" },
   { key: "new", label: "新面试", handler: "onNewInterview" },
   { key: "history", label: "面试记录", handler: "onOpenHistory" },
   { key: "favorites", label: "收藏题", handler: "onOpenFavorites" },
@@ -15,6 +16,7 @@ export default function AppHeader({
   active,
   loggingOut,
   logoutError,
+  onGoHome,
   onNewInterview,
   onOpenHistory,
   onOpenFavorites,
@@ -25,6 +27,7 @@ export default function AppHeader({
   onLogout,
 }) {
   const handlers = {
+    onGoHome,
     onNewInterview,
     onOpenHistory,
     onOpenFavorites,

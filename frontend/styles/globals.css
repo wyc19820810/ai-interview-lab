@@ -659,6 +659,32 @@ textarea:disabled {
   border-radius: 8px;
 }
 
+.rich-editor .ql-color-picker.ql-background .ql-picker-item[data-label] {
+  width: 40px;
+  margin-left: 4px;
+  border: 1px dashed #9ca3af;
+  border-radius: 3px;
+  background-color: #fff !important;
+}
+
+.rich-editor .ql-color-picker.ql-background .ql-picker-item[data-label]::after {
+  content: attr(data-label);
+  display: block;
+  overflow: hidden;
+  color: #374151;
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich-editor .ql-toolbar.ql-snow button.note-history-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* 星标自动生成的笔记块（在编辑器内渲染） */
 .rich-editor .note-block {
   margin: 0 0 16px;

@@ -93,6 +93,7 @@ export default function Home() {
   const [difficulty, setDifficulty] = useState("中");
   const [stressMode, setStressMode] = useState(false);
   const [brainTeaser, setBrainTeaser] = useState(false);
+  const [englishMode, setEnglishMode] = useState(false);
 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -175,7 +176,7 @@ export default function Home() {
   }, [notes, activeNoteId, notesReady]);
 
   function currentConfig() {
-    return { difficulty, stressMode, brainTeaser };
+    return { difficulty, stressMode, brainTeaser, englishMode };
   }
 
   // 品牌首页「登录」进入登录页；已有登录会话时先进入简历步骤
@@ -232,6 +233,7 @@ export default function Home() {
     setDifficulty("中");
     setStressMode(false);
     setBrainTeaser(false);
+    setEnglishMode(false);
     setResumeSnapshot(null);
     setStep(STEPS.LOGIN);
     setLoggingOut(false);
@@ -509,6 +511,13 @@ export default function Home() {
     openPage(STEPS.LEADERBOARD);
   }
 
+  function handleGoHome() {
+    resetSession();
+    setPosition("");
+    setResumeSnapshot(null);
+    setStep(STEPS.WELCOME);
+  }
+
   function goToReport(tab) {
     setReportTab(tab);
     setStep(STEPS.REPORT);
@@ -644,6 +653,7 @@ export default function Home() {
           active={getHeaderActive()}
           loggingOut={loggingOut}
           logoutError={logoutError}
+          onGoHome={handleGoHome}
           onNewInterview={restartInterview}
           onOpenHistory={handleOpenHistory}
           onOpenFavorites={handleOpenFavorites}
@@ -708,6 +718,8 @@ export default function Home() {
         setStressMode={setStressMode}
         brainTeaser={brainTeaser}
         setBrainTeaser={setBrainTeaser}
+        englishMode={englishMode}
+        setEnglishMode={setEnglishMode}
         onConfirm={handleEnterInterview}
         onBack={() => setStep(STEPS.POSITION)}
         entering={loading}
@@ -808,6 +820,7 @@ export default function Home() {
       difficulty={difficulty}
       stressMode={stressMode}
       brainTeaser={brainTeaser}
+      englishMode={englishMode}
       messages={messages}
       loading={loading}
       input={input}

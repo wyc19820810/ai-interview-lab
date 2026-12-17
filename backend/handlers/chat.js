@@ -36,8 +36,15 @@ export async function POST(request) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  const { position, difficulty, stressMode, brainTeaser, messages, resumeText } =
-    body || {};
+  const {
+    position,
+    difficulty,
+    stressMode,
+    brainTeaser,
+    englishMode,
+    messages,
+    resumeText,
+  } = body || {};
   const normalizedPosition = normalizePosition(position);
 
   if (!POSITION_VALUES.includes(normalizedPosition)) {
@@ -63,6 +70,7 @@ export async function POST(request) {
   const evaluation = getPositionEvaluation(normalizedPosition);
   const isStress = stressMode === true;
   const hasBrainTeaser = brainTeaser === true;
+  const isEnglish = englishMode === true;
   const history = normalizeInterviewMessages(messages);
 
   const toneRule = isStress
@@ -82,7 +90,10 @@ export async function POST(request) {
       brainTeaser: hasBrainTeaser,
       messages: history,
     });
-    questionBankReference = buildQuestionBankPrompt(questionBankContext);
+    questionBankReference = buildQuestionBankPrompt({
+      ...questionBankContext,
+      english: isEnglish,
+    });
   } catch (error) {
     console.error("读取题库候选题失败：", error);
   }
@@ -111,14 +122,23 @@ export async function POST(request) {
     "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
     "面试应覆盖技术知识、项目经历深挖、场景题、行为题四类；若当前对话尚未覆盖某类，请结合候选题和候选人简历优先安排。",
     "之后根据候选人的每次回答先简短评价，再进行追问。每次只问一个问题，不要一次提出多个问题。",
-    "全程使用中文，围绕岗位相关技能提问，并根据完整对话历史保持上下文连贯。",
+    isEnglish
+      ? "本场为全英文面试。候选人的昵称除外，开场问候、评价、追问和所有面向候选人的问题都必须使用自然、地道的英文，并明确要求候选人用英文回答。不得输出中文题干或中文点评；即使题库、简历、岗位评估或知识库资料为中文，也只能用英文转述和提问。如果候选人用中文回答，请先用英文简短提醒其使用英文回答，再继续以英文面试。"
+      : "全程使用中文，围绕岗位相关技能提问，并根据完整对话历史保持上下文连贯。",
   ]
     .filter(Boolean)
     .join("\n");
 
   const interviewMessages =
     history.length === 0
-      ? [{ role: "user", content: "你好，请开始面试。" }]
+      ? [
+          {
+            role: "user",
+            content: isEnglish
+              ? "Hello, please start the interview."
+              : "你好，请开始面试。",
+          },
+        ]
       : history;
 
   const result = await requestDeepSeek({
