@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import PdfExportButton from "./PdfExportButton";
+import PlanReport from "./PlanReport";
 import ReportView from "./ReportView";
 
 export default function ReportStep({
@@ -12,6 +13,7 @@ export default function ReportStep({
   planLoading,
   planError,
   onLoadPlan,
+  onRegeneratePlan,
   onTabChange,
   onBack,
   onNext,
@@ -55,7 +57,7 @@ export default function ReportStep({
   const activeTitle =
     tab === "plan" ? "个性化提升报告" : "面试报告";
   const exportDisabled =
-    tab === "plan" && (!plan || planLoading);
+    tab === "plan" && (!plan || planLoading || Boolean(planError));
 
   return (
     <div className="min-h-screen w-full bg-gray-50 px-4 py-10">
@@ -141,14 +143,37 @@ export default function ReportStep({
                     <p className="text-sm text-red-600">{planError}</p>
                     <button
                       type="button"
-                      onClick={() => onLoadPlan && onLoadPlan()}
+                      onClick={() => {
+                        if (plan && onRegeneratePlan) {
+                          onRegeneratePlan();
+                        } else if (onLoadPlan) {
+                          onLoadPlan();
+                        }
+                      }}
                       className="mt-4 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-50"
                     >
                       重试
                     </button>
                   </div>
                 ) : plan ? (
-                  <pre className="plan-text">{plan}</pre>
+                  <>
+                    {onRegeneratePlan ? (
+                      <div className="plan-result-actions no-pdf">
+                        <button
+                          type="button"
+                          onClick={() => onRegeneratePlan()}
+                          className="plan-regenerate-button"
+                        >
+                          重新生成
+                        </button>
+                      </div>
+                    ) : null}
+                    <PlanReport
+                      markdown={plan}
+                      report={report}
+                      position={position}
+                    />
+                  </>
                 ) : (
                   <p className="text-sm text-gray-500">暂无方案内容。</p>
                 )}

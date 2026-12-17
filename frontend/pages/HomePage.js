@@ -444,8 +444,8 @@ export default function Home() {
   }
 
   // 懒加载个性化提升方案（仅在打开方案 Tab 时调用）
-  async function handleLoadPlan() {
-    if (improvementPlan || planLoading || messages.length === 0) {
+  async function handleLoadPlan(force = false) {
+    if ((improvementPlan && !force) || planLoading || messages.length === 0) {
       return;
     }
 
@@ -456,7 +456,8 @@ export default function Home() {
       const data = await requestPlan(
         position,
         messages,
-        resumeSnapshot?.text || ""
+        resumeSnapshot?.text || "",
+        report
       );
       setImprovementPlan(data.plan);
 
@@ -771,6 +772,7 @@ export default function Home() {
         planLoading={planLoading}
         planError={planError}
         onLoadPlan={handleLoadPlan}
+        onRegeneratePlan={() => handleLoadPlan(true)}
         onTabChange={setReportTab}
         onBack={() => setStep(STEPS.REPORT_LANDING)}
         onNext={() => setStep(STEPS.NEXT_ACTIONS)}

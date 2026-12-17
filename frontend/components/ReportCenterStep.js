@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import PlanReport from "./PlanReport";
 import ReportView from "./ReportView";
 import PdfExportButton from "./PdfExportButton";
 import {
@@ -133,7 +134,8 @@ export default function ReportCenterStep({
       const data = await requestPlan(
         detail.position,
         detail.messages,
-        detail.resumeText || ""
+        detail.resumeText || "",
+        detail.report
       );
       const plan = data.plan;
 
@@ -185,7 +187,8 @@ export default function ReportCenterStep({
                 listLoading ||
                 detailLoading ||
                 !detail ||
-                (activeTab === "plan" && !detail.plan)
+                (activeTab === "plan" &&
+                  (!detail.plan || planLoading || Boolean(planError)))
               }
             />
           </div>
@@ -307,14 +310,29 @@ export default function ReportCenterStep({
                           <p className="text-sm text-red-600">{planError}</p>
                           <button
                             type="button"
-                            onClick={handleGeneratePlan}
+                            onClick={() => handleGeneratePlan()}
                             className="no-pdf mt-4 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-50"
                           >
                             重试
                           </button>
                         </div>
                       ) : detail.plan ? (
-                        <pre className="plan-text">{detail.plan}</pre>
+                        <>
+                          <div className="plan-result-actions no-pdf">
+                            <button
+                              type="button"
+                              onClick={() => handleGeneratePlan()}
+                              className="plan-regenerate-button"
+                            >
+                              重新生成
+                            </button>
+                          </div>
+                          <PlanReport
+                            markdown={detail.plan}
+                            report={detail.report}
+                            position={detail.position}
+                          />
+                        </>
                       ) : (
                         <div className="no-pdf text-center">
                           <p className="text-sm text-gray-500">
@@ -322,7 +340,7 @@ export default function ReportCenterStep({
                           </p>
                           <button
                             type="button"
-                            onClick={handleGeneratePlan}
+                            onClick={() => handleGeneratePlan()}
                             className="mt-4 rounded-lg bg-black px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800"
                           >
                             生成个性化提升报告

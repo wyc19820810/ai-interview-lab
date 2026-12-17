@@ -35,10 +35,20 @@ export async function requestReport(position, messages, resumeText = "") {
   });
 }
 
-export async function requestPlan(position, messages, resumeText = "") {
+export async function requestPlan(
+  position,
+  messages,
+  resumeText = "",
+  report = null
+) {
   return requestJson("/api/plan", {
     method: "POST",
-    body: { position, messages, resumeText },
+    body: {
+      position,
+      messages,
+      resumeText,
+      ...(report ? { report } : {}),
+    },
     errorMessage: "生成提升方案失败，请稍后再试。",
   });
 }
