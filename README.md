@@ -57,6 +57,8 @@ ai-interview-lab/
 │   └── uploads/                  # 运行时上传目录（已忽略）
 ├── shared/                       # 前后端共享的岗位配置、校验与工具
 ├── public/                       # 品牌与面试官头像资源
+├── launcher/                     # 启动器源码、图标与构建脚本
+├── AI模拟面试启动器.exe          # Windows 一键启动程序
 ├── .env.example                  # 环境变量模板
 ├── next.config.mjs
 └── package.json
@@ -107,10 +109,21 @@ ai-interview-lab/
 
 生产环境可执行 `npm run build` 后运行 `npm run start`。本地通过 HTTP 使用 `npm run start` 时，如遇到登录态无法保持，可在 `.env.local` 中设置 `COOKIE_SECURE=false`。
 
+### 使用启动器一键运行（Windows）
+
+项目根目录提供 `AI模拟面试启动器.exe`，适合希望自动完成环境准备的情况。程序使用水印图标，并通过系统托盘在后台运行。
+
+1. 双击项目根目录中的 `AI模拟面试启动器.exe`。
+2. 首次运行或配置不完整时，会弹出配置窗口：填写 DeepSeek API Key 和 MySQL 密码，点击「确认并启动」。程序会从 `.env.example` 读取用户名、主机、端口和数据库名，将密码进行 URL 编码后写入 `.env.local`（不会把真实密钥写入 `.env.example`），随后自动执行 `npm install`、`npm run db:init`、`npm run db:seed-questions` 和 `npm run dev`。
+3. 网站就绪后会自动在浏览器打开 `http://localhost:3000`（也可以手动访问）。首次启动需要等待依赖安装、数据库初始化和题库导入完成。
+4. 后续再次运行时会先检查 Node 依赖、数据库、表结构和题库；已完成的步骤会自动跳过，不会再次弹出配置窗口，也不会重复执行 `npm install` 和 `npm run db:init`，而是直接运行网站。
+5. 网站运行期间，点击窗口右上角叉号会最小化到系统托盘，网站继续运行；点击托盘图标可重新打开窗口。窗口底部和托盘菜单中的「结束运行」用于结束网站和启动器。网站未运行时点击叉号直接退出程序，不会留在后台。
+6. 如果 MySQL 配置不是 `.env.example` 中的 `root@127.0.0.1:3306/ai_interview`，请先编辑 `.env.example` 中的对应值再使用启动器；如果 3000 端口被占用，请先关闭占用端口的程序。也可以忽略启动器，按上面的手动步骤运行。
+
 ## 材料路径
 
 > 以下路径均相对于代码仓库根目录。
 
-1. **项目源代码**：`./`（主要目录：`app/`、`frontend/`、`backend/`、`shared/`、`public/`）
+1. **项目源代码**：`./`（主要目录：`app/`、`frontend/`、`backend/`、`shared/`、`public/`、`launcher/`）
 2. **本地知识库资料**：`backend/data/knowledge-base/`（含 `README.md`、`web-frontend.md`、`python-algorithm.md`、`shared-behavior.md`；配套题库 JSON 位于 `backend/data/question-banks/`）
 3. **工程开发过程文档及相关材料**：

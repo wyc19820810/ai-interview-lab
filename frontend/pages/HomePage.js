@@ -650,6 +650,32 @@ export default function Home() {
     setActiveNoteId(newNote.id);
   }
 
+  function handleSaveQuickNote(text) {
+    if (!notesReady) {
+      return false;
+    }
+
+    const content = typeof text === "string" ? text.trim() : "";
+    if (!content) {
+      return false;
+    }
+
+    const now = Date.now();
+    const newNote = {
+      id: createNoteId("note"),
+      interviewId,
+      content: plainToHtml(content),
+      position,
+      difficulty,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    setNotes((prev) => [newNote, ...prev]);
+    setActiveNoteId(newNote.id);
+    return true;
+  }
+
   function handleSelectNote(id) {
     setActiveNoteId(id);
   }
@@ -957,6 +983,7 @@ export default function Home() {
       onEnd={handleEndInterview}
       onBack={backToConfig}
       onAddNote={handleAddNote}
+      onSaveQuickNote={handleSaveQuickNote}
     />
   );
 }

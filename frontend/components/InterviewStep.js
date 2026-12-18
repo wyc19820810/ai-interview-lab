@@ -48,6 +48,7 @@ export default function InterviewStep({
   onEnd,
   onBack,
   onAddNote,
+  onSaveQuickNote,
 }) {
   const dark = stressMode;
   const [voiceMode, setVoiceMode] = useState(false);
@@ -69,6 +70,10 @@ export default function InterviewStep({
   const excludedQuestionRef = useRef(null);
   const messagesRef = useRef(null);
   const [textAnswerRemaining, setTextAnswerRemaining] = useState(null);
+  const [quickNoteOpen, setQuickNoteOpen] = useState(false);
+  const [quickNoteDraft, setQuickNoteDraft] = useState("");
+  const [quickNoteStatus, setQuickNoteStatus] = useState("");
+  const quickNoteTextareaRef = useRef(null);
 
   useEffect(() => {
     inputRef.current = input;
@@ -93,6 +98,18 @@ export default function InterviewStep({
       });
     }
   }, [messages]);
+
+  useEffect(() => {
+    if (!quickNoteOpen) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      quickNoteTextareaRef.current?.focus();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [quickNoteOpen]);
 
   useEffect(() => {
     if (!loading) {
@@ -361,6 +378,139 @@ export default function InterviewStep({
     onEnd(excludeLastQuestion ? { excludeLastQuestion: true } : undefined);
   }
 
+  function closeQuickNotePanel() {
+    setQuickNoteOpen(false);
+    setQuickNoteStatus("");
+  }
+
+  function handleSaveQuickNote() {
+    const content = quickNoteDraft.trim();
+    if (!content) {
+      return;
+    }
+
+    if (typeof onSaveQuickNote !== "function") {
+      setQuickNoteStatus("保存失败，请稍后重试");
+      return;
+    }
+
+    const saved = onSaveQuickNote(content);
+    if (saved === false) {
+      setQuickNoteStatus("保存失败，请稍后重试");
+      return;
+    }
+
+    setQuickNoteDraft("");
+    setQuickNoteStatus("已保存到笔记");
+  }
+
+  function renderQuickNoteTrigger(placement) {
+    return (
+      <button
+        type="button"
+        className={`quick-note-trigger quick-note-trigger-${placement}`}
+        aria-label={quickNoteOpen ? "收起随手记" : "展开随手记"}
+        aria-controls="interview-quick-note-panel"
+        aria-expanded={quickNoteOpen}
+        title={quickNoteOpen ? "收起随手记" : "展开随手记"}
+        onClick={() => {
+          setQuickNoteOpen((open) => !open);
+          setQuickNoteStatus("");
+        }}
+      >
+        <svg
+          className="quick-note-trigger-icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+          <path d="m13.5 5.5 5 5" />
+        </svg>
+        <span>随手记</span>
+      </button>
+    );
+  }
+
+  function renderQuickNotePanel(placement) {
+    if (!quickNoteOpen) {
+      return null;
+    }
+
+    return (
+      <div
+        id="interview-quick-note-panel"
+        className={`quick-note-panel quick-note-panel-${placement}`}
+        role="dialog"
+        aria-label="随手记"
+      >
+        <div className="quick-note-head">
+          <div>
+            <strong>随手记</strong>
+            <p>保存后会在「笔记」中新建一条</p>
+          </div>
+          <button
+            type="button"
+            className="quick-note-close"
+            aria-label="关闭随手记"
+            onClick={closeQuickNotePanel}
+          >
+            ×
+          </button>
+        </div>
+
+        <textarea
+          ref={quickNoteTextareaRef}
+          className="quick-note-input"
+          rows={5}
+          value={quickNoteDraft}
+          onChange={(event) => {
+            setQuickNoteDraft(event.target.value);
+            if (quickNoteStatus) {
+              setQuickNoteStatus("");
+            }
+          }}
+          aria-label="随手记内容"
+          placeholder="写下此刻的想法，保存后可在「笔记」中查看..."
+        />
+
+        <div className="quick-note-footer">
+          <span
+            className={`quick-note-status ${
+              quickNoteStatus === "已保存到笔记" ? "is-saved" : ""
+            }`}
+            role="status"
+            aria-live="polite"
+          >
+            {quickNoteStatus}
+          </span>
+          <div className="quick-note-actions">
+            <button
+              type="button"
+              className="quick-note-clear"
+              disabled={!quickNoteDraft}
+              onClick={() => {
+                setQuickNoteDraft("");
+                setQuickNoteStatus("");
+                quickNoteTextareaRef.current?.focus();
+              }}
+            >
+              清空
+            </button>
+            <button
+              type="button"
+              className="quick-note-save"
+              disabled={!quickNoteDraft.trim()}
+              onClick={handleSaveQuickNote}
+            >
+              保存
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const answerTimerRail = answerTimerVisible ? (
     <aside
       className={`answer-timer-rail ${answerTimerLow ? "is-low" : ""}`}
@@ -508,6 +658,10 @@ export default function InterviewStep({
 
             {error && <p className="error voice-error">{error}</p>}
             {answerTimerRail}
+            <div className="quick-note-anchor quick-note-anchor-voice">
+              {renderQuickNoteTrigger("voice")}
+              {renderQuickNotePanel("voice")}
+            </div>
           </section>
 
           <section className="voice-transcript" aria-label="语音转文字">
@@ -608,6 +762,10 @@ export default function InterviewStep({
 
             <aside className="side-panel">
               <InterviewerAvatar stressMode={stressMode} size="sm" />
+              <div className="quick-note-anchor quick-note-anchor-text">
+                {renderQuickNoteTrigger("text")}
+                {renderQuickNotePanel("text")}
+              </div>
             </aside>
             {answerTimerRail}
           </div>
