@@ -6,6 +6,11 @@ import {
 import { attachQuestionBankAnswers } from "./question-bank";
 import { generateAnswerOutlines } from "./answer-outlines";
 import { extractQuestionText } from "../../shared/question-text";
+import { normalizeHistoryComparison } from "./interview-history";
+import {
+  ensureReportAnalysis,
+  parseStoredReportAnalysis,
+} from "./report-analysis";
 
 export const MAX_FEEDBACK_LENGTH = 20000;
 export const MAX_IMPROVEMENT_PLAN_LENGTH = 50000;
@@ -80,11 +85,16 @@ export function validateInterviewReport(report, position) {
     return { error: "面试报告评价内容过长。" };
   }
 
+  const historyComparison = normalizeHistoryComparison(report.historyComparison);
+  const reportAnalysis = ensureReportAnalysis(report, scores);
+
   return {
     report: {
       ...scores,
       totalScore: calculateTotalScore(scores, position),
       feedback,
+      ...reportAnalysis,
+      ...(historyComparison ? { historyComparison } : {}),
     },
   };
 }
@@ -107,7 +117,34 @@ export function serializeInterviewListItem(row) {
   };
 }
 
+function parseStoredHistoryComparison(value) {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    return normalizeHistoryComparison(JSON.parse(value));
+  } catch (error) {
+    return null;
+  }
+}
+
 export function serializeInterviewDetail(row, messages) {
+  const historyComparison = parseStoredHistoryComparison(
+    row.history_comparison
+  );
+  const scores = {
+    knowledge: Number(row.knowledge),
+    experience: Number(row.experience),
+    communication: Number(row.communication),
+    logic: Number(row.logic),
+    match: Number(row.match_score),
+  };
+  const reportAnalysis = ensureReportAnalysis(
+    parseStoredReportAnalysis(row.report_analysis),
+    scores
+  );
+
   return {
     id: Number(row.id),
     clientId: row.client_id,
@@ -118,13 +155,11 @@ export function serializeInterviewDetail(row, messages) {
     resumeName: row.resume_name || "",
     resumeText: row.resume_text || "",
     report: {
-      knowledge: Number(row.knowledge),
-      experience: Number(row.experience),
-      communication: Number(row.communication),
-      logic: Number(row.logic),
-      match: Number(row.match_score),
+      ...scores,
       totalScore: Number(row.total_score),
       feedback: row.feedback || "",
+      ...reportAnalysis,
+      ...(historyComparison ? { historyComparison } : {}),
     },
     messages: messages.map((message) => ({
       role: message.role,
@@ -146,8 +181,9 @@ export async function getInterviewDetail(
   const [sessions] = await executor.execute(
     `SELECT id, client_id, position, difficulty, stress_mode, brain_teaser,
             resume_name, resume_text, knowledge, experience, communication,
-            logic, match_score, total_score, feedback, improvement_plan,
-            started_at, ended_at, created_at
+            logic, match_score, total_score, feedback, report_analysis,
+            history_comparison,
+            improvement_plan, started_at, ended_at, created_at
        FROM interview_sessions
       WHERE id = ? AND user_id = ?
       LIMIT 1`,

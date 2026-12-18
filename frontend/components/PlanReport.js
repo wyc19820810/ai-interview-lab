@@ -118,6 +118,8 @@ export default function PlanReport({ markdown, report, position }) {
     .filter((row) => row.weightedGap > 0)
     .slice(0, 2);
   const totalScore = Number(report?.totalScore);
+  const historyCount =
+    Number(report?.historyComparison?.comparedCount) || 0;
 
   if (blocks.length === 0 && basisRows.length === 0) {
     return null;
@@ -148,6 +150,12 @@ export default function PlanReport({ markdown, report, position }) {
               关注优先级：
               {priorityRows.map((row) => row.label).join(" → ")}
               （按加权失分排序）
+            </p>
+          ) : null}
+
+          {historyCount > 0 ? (
+            <p className="plan-basis-history">
+              已参考最近 {historyCount} 次历史面试进行对比分析。
             </p>
           ) : null}
 

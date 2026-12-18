@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS interview_sessions (
   match_score TINYINT UNSIGNED NOT NULL,
   total_score DECIMAL(5, 1) NOT NULL,
   feedback LONGTEXT NOT NULL,
+  report_analysis LONGTEXT NULL,
+  history_comparison LONGTEXT NULL,
   improvement_plan LONGTEXT,
   started_at DATETIME(3) NOT NULL,
   ended_at DATETIME(3) NOT NULL,

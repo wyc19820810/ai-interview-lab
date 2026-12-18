@@ -458,7 +458,8 @@ export default function Home() {
       const result = await requestReport(
         position,
         scoredMessages,
-        resumeSnapshot?.text || ""
+        resumeSnapshot?.text || "",
+        { endedAt }
       );
       setReport(result);
 
@@ -508,7 +509,11 @@ export default function Home() {
         position,
         messages,
         resumeSnapshot?.text || "",
-        report
+        report,
+        {
+          endedAt: interviewEndedAt || null,
+          excludeInterviewId: historyRecordId || null,
+        }
       );
       setImprovementPlan(data.plan);
 

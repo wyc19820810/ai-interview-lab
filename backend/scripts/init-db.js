@@ -64,6 +64,26 @@ async function main() {
       }
     }
 
+    try {
+      await connection.query(
+        "ALTER TABLE interview_sessions ADD COLUMN history_comparison LONGTEXT NULL AFTER feedback"
+      );
+    } catch (error) {
+      if (error.code !== "ER_DUP_FIELDNAME") {
+        throw error;
+      }
+    }
+
+    try {
+      await connection.query(
+        "ALTER TABLE interview_sessions ADD COLUMN report_analysis LONGTEXT NULL AFTER feedback"
+      );
+    } catch (error) {
+      if (error.code !== "ER_DUP_FIELDNAME") {
+        throw error;
+      }
+    }
+
     const favoriteColumns = [
       ["answer", "LONGTEXT NULL"],
       ["scoring", "LONGTEXT NULL"],

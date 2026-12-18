@@ -27,10 +27,23 @@ export async function requestInterviewer(
   return { role: "assistant", content: data.reply };
 }
 
-export async function requestReport(position, messages, resumeText = "") {
+export async function requestReport(
+  position,
+  messages,
+  resumeText = "",
+  options = {}
+) {
+  const { endedAt, excludeInterviewId } = options || {};
+
   return requestJson("/api/report", {
     method: "POST",
-    body: { position, messages, resumeText },
+    body: {
+      position,
+      messages,
+      resumeText,
+      ...(endedAt ? { endedAt } : {}),
+      ...(excludeInterviewId ? { excludeInterviewId } : {}),
+    },
     errorMessage: "生成面试报告失败，请稍后再试。",
   });
 }
@@ -39,8 +52,11 @@ export async function requestPlan(
   position,
   messages,
   resumeText = "",
-  report = null
+  report = null,
+  options = {}
 ) {
+  const { endedAt, excludeInterviewId } = options || {};
+
   return requestJson("/api/plan", {
     method: "POST",
     body: {
@@ -48,6 +64,8 @@ export async function requestPlan(
       messages,
       resumeText,
       ...(report ? { report } : {}),
+      ...(endedAt ? { endedAt } : {}),
+      ...(excludeInterviewId ? { excludeInterviewId } : {}),
     },
     errorMessage: "生成提升方案失败，请稍后再试。",
   });

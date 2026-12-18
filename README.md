@@ -17,8 +17,8 @@
 - **限时答题与可视化读条**：包含整场面试总倒计时、单题语音/文字回答倒计时（文字比语音稍长）和文字字数限制；等待回答时面试界面回答区右侧上方显示竖向剩余时间读条，读条上带有随剩余时间移动的小方块。
 - **智能追问**：AI 根据岗位、难度、模式和候选人回答动态提问与追问。
 - **压力面模式**：更严厉的面试语气、暗黑风格界面和多位面试官头像。
-- **面试报告**：生成专业知识、专业技能经验、语言表达与沟通、逻辑思维、岗位适配度五个维度的评分及综合得分。
-- **个性化提升方案**：结合完整面试记录、五维评分、岗位权重和回答证据生成 Markdown 提升方案；页面展示评分依据与关注优先级，按标题、列表和加粗/下划线/大字号排版，并支持重新生成。
+- **面试报告**：生成专业知识、专业技能经验、语言表达与沟通、逻辑思维、岗位适配度五个维度的评分及综合得分；同时参考当前用户本次之前最近三次历史面试（不含本次，历史不足三次时使用已有记录），列出本次相对历史的提升与不足。历史对比只用于对比展示，不参与本次五维评分。AI 评价位于报告下半部分并全宽居中展示，先以左右两栏列出本次优点、缺点概括，再在下方展示具体评价。
+- **个性化提升方案**：结合完整面试记录、五维评分、岗位权重、回答证据以及本次之前最近三次历史面试生成 Markdown 提升方案；页面展示评分依据与关注优先级，按标题、列表和加粗/下划线/大字号排版，并支持重新生成。
 - **持久化面试记录**：完成的面试自动保存问答、报告、提升方案、配置与简历快照；登录后可按账号在顶部“面试记录”中查看纯问答过程，并按 Web 前端 / Python 算法方向切换；考官题目下方可展开查看匹配到的标准答案，题库未匹配时可查看按当前面试内容生成的答题思路，在独立的“面试报告”“提升报告”页面回看结果。
 - **题目收藏**：文字面试和面试记录中的考官问题都可以星标收藏，按账号持久化；收藏时会同步保存标准答案或答题思路，顶部“收藏题”页面集中查看、取消收藏，并可按岗位方向切换。
 - **题库驱动面试**：内置前端 208 题、Python 110 题、脑洞 520 题（合计 838 题，其中 Python 包含官方 87 题、5 道补漏题和 18 道岗位化扩展题）；前端与 Python 岗位题库互相隔离，脑洞题库两个方向共用。岗位题库覆盖技术知识、项目经历深挖、场景题、行为题四类；AI 面试优先从对应岗位题库和共享脑洞题库的候选题中组织提问，并结合本轮简历；收藏题命中题库时显示标准答案与评分标准。顶部“参考题库”页面可按方向与题型浏览全部题库题、标准答案与评分标准。
@@ -92,7 +92,7 @@ DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
 npm run db:init
 ```
 
-该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`、`resumes`、`interview_sessions`、`interview_messages`、`favorites` 和 `question_bank` 表。已有数据库也可以重复执行，脚本只会创建缺失的表，并幂等补齐 `interview_messages.answer_outline` 列和 `favorites` 的答案/评分/来源字段。接着导入题库数据：
+该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`、`resumes`、`interview_sessions`、`interview_messages`、`favorites` 和 `question_bank` 表。已有数据库也可以重复执行，脚本只会创建缺失的表，并幂等补齐 `interview_messages.answer_outline` 列、`interview_sessions.history_comparison`/`report_analysis` 列和 `favorites` 的答案/评分/来源字段。接着导入题库数据：
 
 ```bash
 npm run db:seed-questions
@@ -386,7 +386,7 @@ ai-interview-lab-main/
 | `users` | 用户账号 | `username` 唯一、`password_hash`、创建/更新时间 |
 | `auth_sessions` | 服务端登录会话 | `user_id`、`token_hash` 唯一、`expires_at` |
 | `resumes` | 用户当前简历 | `user_id`、`original_name`、`storage_path`、`file_size`、`extracted_text`、`parse_status`、`is_current` |
-| `interview_sessions` | 已结束的面试记录 | `user_id`、`client_id`、岗位/配置、简历快照、五维分数、总分、报告、提升方案、起止时间 |
+| `interview_sessions` | 已结束的面试记录 | `user_id`、`client_id`、岗位/配置、简历快照、五维分数、总分、报告、历史面试对比（`history_comparison`）、报告优缺点分析（`report_analysis`）、提升方案、起止时间 |
 | `interview_messages` | 面试对话消息 | `interview_id`、`message_index`、`role`、`content`、`answer_outline`（按需生成的答题思路） |
 | `favorites` | 用户收藏的面试题 | `user_id`、`question_hash`（同用户题目去重）、`question`、`position`、来源面试与消息序号、答案/评分及答题思路来源字段 |
 | `question_bank` | AI 面试题库 | `bank`、`question_hash`、`question`、`answer`、`scoring`、`section_name`、`category`、`difficulty`、`source_order`、`is_extra` |
@@ -498,7 +498,9 @@ ai-interview-lab-main/
     "communication": 70,
     "logic": 65,
     "match": 60,
-    "feedback": "……"
+    "feedback": "……",
+    "strengths": ["项目经历描述真实，能说清个人职责。"],
+    "weaknesses": ["系统设计深度和边界讨论还不够充分。"]
   },
   "resumeName": "resume.pdf",
   "resumeText": "……",
@@ -508,11 +510,11 @@ ai-interview-lab-main/
 }
 ```
 
-`report` 必须包含五个 0–100 的整数维度分数和非空的 `feedback`，`totalScore` 由服务端重新计算。`plan` 可选；更新已有记录时如果没有提供 `plan`，已有的提升方案会保留。首次保存返回 `201`，同一 `interviewId` 再次保存返回 `200`。
+`report` 必须包含五个 0–100 的整数维度分数和非空的 `feedback`，`totalScore` 由服务端重新计算。`strengths`/`weaknesses` 为可选的字符串数组（最多 3 条），服务端会校验并规范化，缺失或为空时按五维得分生成兜底，并保存到 `interview_sessions.report_analysis`。若 `report` 携带 `/api/report` 生成的历史对比对象 `historyComparison`，服务端会校验并规范化后保存到 `interview_sessions.history_comparison`。`plan` 可选；更新已有记录时如果没有提供 `plan`，已有的提升方案会保留。首次保存返回 `201`，同一 `interviewId` 再次保存返回 `200`。
 
 #### `GET /api/interviews/[id]`
 
-返回当前用户的一条完整面试记录，包含 `report`、`messages`、`plan`、`resumeText`、`resumeName` 和面试配置。`messages` 中 role 为 `assistant` 的题目会先去除非题目的前置问候语，再优先按当前岗位题库与共享脑洞题库匹配，命中时附带 `answer`、`scoring`、`matchedQuestion`、`answerBank`、`answerBankLabel`、`answerCategory`、`answerDifficulty`，`answerSource` 为 `bank`；未命中题库但存在已保存的 `answer_outline` 时，`answer` 为答题思路、`answerSource` 为 `outline`；都没有时 `answer`/`scoring` 为 `null`、`answerSource` 为 `null` 且字符串字段为空。请求 `?withOutlines=1` 时，只对无题库答案且无已保存答题思路的 assistant 题目，按当前岗位、难度、题目和上一轮用户回答生成 3–6 条答题思路并写回 `interview_messages.answer_outline`；DeepSeek 未配置或生成失败时仍返回原记录。记录不存在或不属于当前用户时返回 `404`。
+返回当前用户的一条完整面试记录，包含 `report`（含由 `report_analysis` 读取或回退生成的 `strengths`/`weaknesses`，如有历史对比则含 `historyComparison`）、`messages`、`plan`、`resumeText`、`resumeName` 和面试配置。`messages` 中 role 为 `assistant` 的题目会先去除非题目的前置问候语，再优先按当前岗位题库与共享脑洞题库匹配，命中时附带 `answer`、`scoring`、`matchedQuestion`、`answerBank`、`answerBankLabel`、`answerCategory`、`answerDifficulty`，`answerSource` 为 `bank`；未命中题库但存在已保存的 `answer_outline` 时，`answer` 为答题思路、`answerSource` 为 `outline`；都没有时 `answer`/`scoring` 为 `null`、`answerSource` 为 `null` 且字符串字段为空。请求 `?withOutlines=1` 时，只对无题库答案且无已保存答题思路的 assistant 题目，按当前岗位、难度、题目和上一轮用户回答生成 3–6 条答题思路并写回 `interview_messages.answer_outline`；DeepSeek 未配置或生成失败时仍返回原记录。记录不存在或不属于当前用户时返回 `404`。
 
 #### `PATCH /api/interviews/[id]`
 
@@ -727,7 +729,9 @@ ai-interview-lab-main/
 
 ### `POST /api/report`（需登录）
 
-根据完整面试对话生成五维评分报告。`resumeText` 可选，用于让改进建议更贴合候选人的经历，但评分明确只依据面试回答。
+根据完整面试对话生成五维评分报告，同时生成本次面试的 `strengths`/`weaknesses` 优点与不足概括（模型未提供或为空时按五维得分生成兜底）。`resumeText` 可选，用于让改进建议更贴合候选人的经历，但评分明确只依据面试回答。
+
+可选的 `endedAt`（ISO 时间）用于限定只参考该时间之前的历史面试；可选的 `excludeInterviewId`（面试记录的数字 ID）用于排除当前记录。服务端会查询同一用户、本次结束时间之前（按 `ended_at` 倒序）的最近 3 场历史面试（包含不同岗位时会提示权重差异），并将日期、岗位、难度、五维得分和当时的反馈作为对比参考；历史不足 3 场时使用已有记录。历史对比只用于对比展示，不参与本次五维得分计算。
 
 请求示例：
 
@@ -735,6 +739,7 @@ ai-interview-lab-main/
 {
   "position": "Web前端工程师",
   "resumeText": "张小明，Web 前端工程师，熟悉 React 和 Next.js……",
+  "endedAt": "2026-12-16T10:20:00.000Z",
   "messages": [
     { "role": "assistant", "content": "请介绍一下事件循环。" },
     { "role": "user", "content": "事件循环是浏览器处理异步任务的机制……" }
@@ -753,6 +758,11 @@ ai-interview-lab-main/
 | `match` | 岗位适配度，0–100 |
 | `totalScore` | 加权综合得分 |
 | `feedback` | 详细改进建议 |
+| `strengths` | 本次面试优点概括，字符串数组 |
+| `weaknesses` | 本次面试不足概括，字符串数组 |
+| `historyComparison` | 可选；存在历史面试时返回结构化对比（`summary`、`improvements`、`weaknesses`、`comparedCount`、`comparedInterviews`） |
+
+`strengths`/`weaknesses` 缺失或为空时由五维得分生成兜底，不会改变五维分数和综合得分。`historyComparison` 只在存在可用历史面试时返回；其 `improvements`/`weaknesses` 为字符串数组，`comparedInterviews` 每项包含 `id`、`endedAt`、`position`、`difficulty`、`totalScore`。
 
 综合得分按目标岗位的评估权重计算：
 
@@ -763,9 +773,9 @@ ai-interview-lab-main/
 
 ### `POST /api/plan`（需登录）
 
-根据岗位、完整面试对话和可选评分报告生成个性化提升方案。`resumeText` 可选，用于补充更贴合候选人经历的学习建议；`report` 可选，传入时会先用 `validateInterviewReport` 校验五维分数和 feedback，再把真实维度得分、岗位权重、feedback 与按“加权失分 =（100 - 得分）× 岗位权重”计算的关注优先级作为生成依据。不传 `report` 时兼容旧调用，只依据面试对话、岗位标准、简历背景和知识库生成。
+根据岗位、完整面试对话和可选评分报告生成个性化提升方案。`resumeText` 可选，用于补充更贴合候选人经历的学习建议；`report` 可选，传入时会先用 `validateInterviewReport` 校验五维分数、feedback、本次 `strengths`/`weaknesses` 与可选历史对比，再把真实维度得分、岗位权重、feedback、本次优缺点概括与按“加权失分 =（100 - 得分）× 岗位权重”计算的关注优先级作为生成依据。可选 `endedAt`/`excludeInterviewId` 用于限定/排除历史面试，服务端会同样读取本次之前最近 3 场历史面试作为对比参考；存在历史时，方案必须包含独立的 `## 与过往面试对比` 章节。不传 `report` 时兼容旧调用，只依据面试对话、岗位标准、简历背景和历史参考生成。
 
-方案以 Markdown 字符串返回，前端按标题、段落、列表、引用、代码和行内强调渲染；`**加粗**`、`__下划线__`、`==略大字号强调==` 分别用于强调关键词、重要理论和最需记住的建议。方案仍保存在 `interview_sessions.improvement_plan` 中，无需数据库迁移；已生成的旧方案保留原文并同样按 Markdown 渲染，页面提供“重新生成”按钮使用包含评分依据的新提示词。
+方案以 Markdown 字符串返回，前端按标题、段落、列表、引用、代码和行内强调渲染；`**加粗**`、`__下划线__`、`==略大字号强调==` 分别用于强调关键词、重要理论和最需记住的建议。方案仍保存在 `interview_sessions.improvement_plan` 中；本次优缺点概括保存在 `interview_sessions.report_analysis`，历史面试对比保存在 `interview_sessions.history_comparison` 中，`npm run db:init` 会幂等补齐这两列。已生成的旧方案保留原文并同样按 Markdown 渲染，页面提供“重新生成”按钮使用包含评分依据和最新历史参考的新提示词。
 
 请求示例：
 
@@ -781,6 +791,8 @@ ai-interview-lab-main/
     "match": 60,
     "feedback": "回答思路清晰，项目细节和量化结果还可以补充。"
   },
+  "endedAt": "2026-12-16T10:20:00.000Z",
+  "excludeInterviewId": 15,
   "messages": [
     { "role": "assistant", "content": "请说明 Python 中装饰器和生成器的区别。" },
     { "role": "user", "content": "装饰器用于包装函数或类以复用逻辑，生成器按需产生数据并节省内存。" }
@@ -796,13 +808,13 @@ ai-interview-lab-main/
 }
 ```
 
-`report` 的五维字段与 `/api/report` 返回的报告一致，都是 0–100 的整数分数；`totalScore` 由服务端重新计算，可不传。
+存在历史面试时，`plan` 中还会包含 `## 与过往面试对比` 章节。`report` 的五维字段与 `/api/report` 返回的报告一致，都是 0–100 的整数分数；`totalScore` 由服务端重新计算，可不传；`report.historyComparison` 如存在会一并传给提升方案生成逻辑，`report.strengths`/`weaknesses` 也会作为本次优缺点概括供提升方案参考。
 
 ## 数据存储说明
 
 - 用户账号与会话保存在 MySQL 的 `users`、`auth_sessions` 表中。
 - 当前简历的文件保存在 `backend/uploads/resumes/`，数据库 `resumes` 表只保存文件名、私有存储路径、MIME 类型、文件大小、解析文本和当前标记。
-- 已完成的面试会保存到 MySQL 的 `interview_sessions` 和 `interview_messages` 表：包括岗位、难度与模式、问答、报告、提升方案、简历名称与文本快照、起止时间。顶部“面试记录”页只展示其中的提问和回答；读取/展示 assistant 题目时会去掉前置问候语，并先按岗位方向题库和脑洞题库匹配答案；未匹配时可按需根据当前面试内容生成“答题思路”并保存到 `interview_messages.answer_outline`，旧记录的该字段可为空。“面试报告”“提升报告”页面读取同一记录来展示评分或提升方案。
+- 已完成的面试会保存到 MySQL 的 `interview_sessions` 和 `interview_messages` 表：包括岗位、难度与模式、问答、报告（五维分数与 feedback）、报告优缺点分析（`report_analysis`）、历史面试对比（`history_comparison`）、提升方案、简历名称与文本快照、起止时间。报告中的历史对比参考最近三次历史面试（不含本次），仅用于对比和复盘展示，不改变本次评分；“提升报告”页面读取同一记录来展示评分或提升方案。
 - 收藏题保存在 MySQL 的 `favorites` 表中，按用户隔离并按规范化题目去重；记录题目文本、岗位、来源面试/消息以及收藏时的答案快照（`answer`、`scoring`、`answer_source`、题库标签等），不依赖浏览器本地存储。读取时同样清洗题目前置问候语。
 - 三份题库的整理结果保存在 `backend/data/question-banks/*.json`（共 838 题），通过 `npm run db:seed-questions` 写入 MySQL 的 `question_bank` 表；前端、Python、脑洞题库分别以 `frontend`、`python`、`brainteaser` 标记。
 - 收藏题读取时优先用岗位方向题库和共享脑洞题库的标准答案；未命中题库时使用收藏时保存的答案/答题思路，旧收藏缺少答案时再从来源面试消息的 `answer_outline` 回填。

@@ -153,6 +153,16 @@ export async function POST(request) {
   const report = reportResult.report;
   const messages = normalizeInterviewMessages(payload.messages);
   const resumeName = normalizeResumeName(payload.resumeName);
+  const historyComparisonJson = report.historyComparison
+    ? JSON.stringify(report.historyComparison)
+    : null;
+  const reportAnalysisJson =
+    report.strengths || report.weaknesses
+      ? JSON.stringify({
+          strengths: report.strengths || [],
+          weaknesses: report.weaknesses || [],
+        })
+      : null;
   const endedAt = parseRecordDate(payload.endedAt) || new Date();
   let startedAt = parseRecordDate(payload.startedAt) || endedAt;
 
@@ -186,6 +196,8 @@ export async function POST(request) {
                 resume_name = ?, resume_text = ?, knowledge = ?, experience = ?,
                 communication = ?, logic = ?, match_score = ?, total_score = ?,
                 feedback = ?,
+                report_analysis = ?,
+                history_comparison = ?,
                 improvement_plan = COALESCE(?, improvement_plan),
                 started_at = ?, ended_at = ?
           WHERE id = ? AND user_id = ?`,
@@ -203,6 +215,8 @@ export async function POST(request) {
           report.match,
           report.totalScore,
           report.feedback,
+          reportAnalysisJson,
+          historyComparisonJson,
           planResult.plan,
           startedAt,
           endedAt,
@@ -219,9 +233,10 @@ export async function POST(request) {
         `INSERT INTO interview_sessions
            (user_id, client_id, position, difficulty, stress_mode, brain_teaser,
             resume_name, resume_text, knowledge, experience, communication,
-            logic, match_score, total_score, feedback, improvement_plan,
-            started_at, ended_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             logic, match_score, total_score, feedback, report_analysis,
+             history_comparison,
+             improvement_plan, started_at, ended_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           auth.user.id,
           interviewId,
@@ -238,6 +253,8 @@ export async function POST(request) {
           report.match,
           report.totalScore,
           report.feedback,
+          reportAnalysisJson,
+          historyComparisonJson,
           planResult.plan,
           startedAt,
           endedAt,

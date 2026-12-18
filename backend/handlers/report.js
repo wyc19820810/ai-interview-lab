@@ -17,6 +17,14 @@ import {
   buildKnowledgeBasePrompt,
   getKnowledgeBasePromptContext,
 } from "../lib/knowledge-base";
+import {
+  buildFallbackHistoryComparison,
+  buildHistoryComparisonMetadata,
+  buildInterviewHistoryReference,
+  getPreviousInterviewsForUser,
+  normalizeHistoryAnalysis,
+} from "../lib/interview-history";
+import { ensureReportAnalysis } from "../lib/report-analysis";
 
 function clampScore(value) {
   const score = Number(value);
@@ -59,7 +67,13 @@ export async function POST(request) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  const { position, messages, resumeText } = body || {};
+  const {
+    position,
+    messages,
+    resumeText,
+    endedAt,
+    excludeInterviewId,
+  } = body || {};
   const normalizedPosition = normalizePosition(position);
 
   if (!POSITION_VALUES.includes(normalizedPosition)) {
@@ -79,6 +93,34 @@ export async function POST(request) {
   if (!resume.ok) {
     return Response.json({ error: resume.error }, { status: 400 });
   }
+
+  let previousInterviews = [];
+
+  try {
+    previousInterviews = await getPreviousInterviewsForUser(auth.user.id, {
+      endedAt,
+      excludeInterviewId,
+    });
+  } catch (error) {
+    console.error("读取历史面试失败：", error);
+  }
+
+  const historyReference = buildInterviewHistoryReference(previousInterviews, {
+    currentPosition: normalizedPosition,
+    includePlan: false,
+  });
+  const historyInstructions =
+    previousInterviews.length > 0
+      ? [
+          "顶层 strengths/weaknesses 是本次面试本身的优点/不足概括；historyComparison.improvements/weaknesses 是相对历史面试的提升/不足，二者不要混用。",
+          "请结合以上历史面试参考与本次面试做对比，并填写 historyComparison：summary 为本次相对历史面试的总体变化（1-2 句）；improvements 为本次相较历史面试的具体提升（1-3 条）；weaknesses 为本次相对历史面试仍存在的不足（1-3 条）。",
+          "每条历史对比都必须引用历史面试或本次面试中真实存在的分数、反馈或回答作为依据；不要空泛，不要编造历史。历史面试表现不能当作本次面试表现，也不能改变本次五维评分。",
+          "如果历史面试与本次岗位不同，请说明不同岗位的权重差异，优先比较共同维度和具体评价，不要只凭总分下结论。",
+          'historyComparison 结构：{"summary": "字符串", "improvements": ["字符串"], "weaknesses": ["字符串"]}。',
+        ]
+      : [
+          "本次没有可用的历史面试参考，historyComparison 必须为 null，不要编造或推测历史面试。",
+        ];
 
   const history = normalizeInterviewMessages(messages);
   const evaluation = getPositionEvaluation(normalizedPosition);
@@ -114,10 +156,18 @@ export async function POST(request) {
     scoreGuide,
     `totalScore 为综合得分，按 ${weightGuide} 计算，结果保留 1 位小数。`,
     "feedback 为一段详细、具体、可执行的中文改进建议，结合候选人的真实回答，指出优点、不足和下一步提升方向。",
+    "strengths 为 2-3 条本次面试优点概括，weaknesses 为 2-3 条本次面试不足概括；每条只写一句简短结论，必须基于本场真实回答，不要编造，也不要与 historyComparison 混用。",
     ...buildResumeReference(resume.text, "report"),
     ...knowledgeBaseReference,
+    ...(historyReference.length > 0 ? ["", ...historyReference] : []),
+    "",
+    ...historyInstructions,
     "严格只返回一个 JSON 对象，不要输出任何解释文字，不要使用 markdown 代码块。",
-    'JSON 结构必须是：{"knowledge": 数字, "experience": 数字, "communication": 数字, "logic": 数字, "match": 数字, "totalScore": 数字, "feedback": "字符串"}',
+    `JSON 结构必须是：{"knowledge": 数字, "experience": 数字, "communication": 数字, "logic": 数字, "match": 数字, "totalScore": 数字, "feedback": "字符串", "strengths": ["字符串"], "weaknesses": ["字符串"], "historyComparison": ${
+      previousInterviews.length > 0
+        ? '{"summary": "字符串", "improvements": ["字符串"], "weaknesses": ["字符串"]}'
+        : "null"
+    }}`,
   ].join("\n");
 
   const result = await requestDeepSeek({
@@ -166,10 +216,25 @@ export async function POST(request) {
     logic,
     match,
   };
+  const totalScore = calculateTotalScore(scores, normalizedPosition);
+  const reportAnalysis = ensureReportAnalysis(parsed, scores);
+  let historyComparison = null;
+
+  if (previousInterviews.length > 0) {
+    const analysis =
+      normalizeHistoryAnalysis(parsed.historyComparison) ||
+      buildFallbackHistoryComparison(previousInterviews, scores, totalScore);
+    historyComparison = buildHistoryComparisonMetadata(
+      analysis,
+      previousInterviews
+    );
+  }
 
   return Response.json({
     ...scores,
-    totalScore: calculateTotalScore(scores, normalizedPosition),
+    totalScore,
     feedback,
+    ...reportAnalysis,
+    ...(historyComparison ? { historyComparison } : {}),
   });
 }

@@ -12,6 +12,8 @@ import {
   getPositionEvaluation,
   SCORE_DIMENSIONS,
 } from "../../shared/interview-config";
+import HistoryComparison from "./HistoryComparison";
+import ReportEvaluation from "./ReportEvaluation";
 
 function InterviewRadar({ report }) {
   const chartData = SCORE_DIMENSIONS.map((dimension) => ({
@@ -94,9 +96,10 @@ export default function ReportView({ report, position }) {
           </ul>
         </div>
 
-        <h3>AI 评价</h3>
-        <p className="feedback">{report.feedback}</p>
       </div>
+
+      <ReportEvaluation report={report} />
+      <HistoryComparison report={report} />
     </div>
   );
 }

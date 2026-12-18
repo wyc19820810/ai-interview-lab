@@ -16,6 +16,10 @@ import {
 } from "../lib/knowledge-base";
 import { validateInterviewReport } from "../lib/interview-records";
 import { buildPlanSystemPrompt } from "../lib/plan-prompt";
+import {
+  buildInterviewHistoryReference,
+  getPreviousInterviewsForUser,
+} from "../lib/interview-history";
 
 export async function POST(request) {
   const auth = await requireUser();
@@ -32,7 +36,14 @@ export async function POST(request) {
     return Response.json({ error: "请求内容格式不正确。" }, { status: 400 });
   }
 
-  const { position, messages, resumeText, report } = body || {};
+  const {
+    position,
+    messages,
+    resumeText,
+    report,
+    endedAt,
+    excludeInterviewId,
+  } = body || {};
   const normalizedPosition = normalizePosition(position);
 
   if (!POSITION_VALUES.includes(normalizedPosition)) {
@@ -65,6 +76,22 @@ export async function POST(request) {
     normalizedReport = reportResult.report;
   }
 
+  let previousInterviews = [];
+
+  try {
+    previousInterviews = await getPreviousInterviewsForUser(auth.user.id, {
+      endedAt,
+      excludeInterviewId,
+    });
+  } catch (error) {
+    console.error("读取历史面试失败：", error);
+  }
+
+  const historyReference = buildInterviewHistoryReference(previousInterviews, {
+    currentPosition: normalizedPosition,
+    includePlan: true,
+  });
+
   const history = normalizeInterviewMessages(messages);
   let knowledgeBaseReference = [];
 
@@ -85,6 +112,7 @@ export async function POST(request) {
     report: normalizedReport,
     resumeReference: buildResumeReference(resume.text, "plan"),
     knowledgeBaseReference,
+    historyReference,
   });
 
   const result = await requestDeepSeek({
