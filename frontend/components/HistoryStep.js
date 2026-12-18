@@ -23,9 +23,11 @@ function StandardAnswer({
   answerBankLabel,
   answerCategory,
   answerDifficulty,
+  answerSource,
 }) {
   const [open, setOpen] = useState(false);
   const hasAnswer = Boolean(answer);
+  const answerLabel = answerSource === "outline" ? "答题思路" : "标准答案";
   const source = [answerBankLabel, answerCategory, answerDifficulty]
     .filter(Boolean)
     .join(" · ");
@@ -39,13 +41,16 @@ function StandardAnswer({
         className="no-pdf inline-flex items-center gap-1 text-xs font-medium text-gray-500 transition hover:text-gray-800"
       >
         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-        {open ? "收起" : "展开"}标准答案
+        {open ? "收起" : "展开"}
+        {answerLabel}
       </button>
       {open ? (
         <div className="mt-2 rounded-lg bg-white px-3 py-2">
           {hasAnswer ? (
             <>
-              <p className="text-xs font-semibold text-gray-500">标准答案</p>
+              <p className="text-xs font-semibold text-gray-500">
+                {answerLabel}
+              </p>
               <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
                 {answer}
               </pre>
@@ -59,7 +64,11 @@ function StandardAnswer({
                   </pre>
                 </>
               ) : null}
-              {source ? (
+              {answerSource === "outline" ? (
+                <p className="mt-3 text-xs text-gray-400">
+                  根据当前面试内容生成的答题思路
+                </p>
+              ) : source ? (
                 <p className="mt-3 text-xs text-gray-400">{source}</p>
               ) : null}
             </>
@@ -174,7 +183,7 @@ export default function HistoryStep() {
     setDetailError("");
     setDetail(null);
 
-    getInterviewDetail(selectedId)
+    getInterviewDetail(selectedId, { withOutlines: true })
       .then((record) => {
         if (!active) {
           return;
@@ -385,6 +394,7 @@ export default function HistoryStep() {
                                 answerBankLabel={message.answerBankLabel}
                                 answerCategory={message.answerCategory}
                                 answerDifficulty={message.answerDifficulty}
+                                answerSource={message.answerSource}
                               />
                             ) : null}
                           </div>

@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS interview_messages (
   message_index INT UNSIGNED NOT NULL,
   role ENUM('user', 'assistant') NOT NULL,
   content LONGTEXT NOT NULL,
+  answer_outline LONGTEXT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
   UNIQUE KEY uq_interview_messages_order (interview_id, message_index),

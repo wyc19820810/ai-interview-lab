@@ -10,13 +10,17 @@ export async function getInterviews() {
   return Array.isArray(data?.interviews) ? data.interviews : [];
 }
 
-export async function getInterviewDetail(id) {
+export async function getInterviewDetail(
+  id,
+  { withOutlines = false } = {}
+) {
+  const query = withOutlines ? "?withOutlines=1" : "";
   const data = await requestJson(
-    `/api/interviews/${encodeURIComponent(id)}`,
+    `/api/interviews/${encodeURIComponent(id)}${query}`,
     {
       cache: "no-store",
       errorMessage: "读取面试记录详情失败，请稍后再试。",
-      timeoutMs: 30_000,
+      timeoutMs: withOutlines ? 120_000 : 30_000,
     }
   );
 

@@ -44,6 +44,13 @@ const FavoritesStep = dynamic(() => import("../components/FavoritesStep"), {
   loading: () => <StepLoading />,
 });
 
+const QuestionBankStep = dynamic(
+  () => import("../components/QuestionBankStep"),
+  {
+    loading: () => <StepLoading />,
+  }
+);
+
 const ReportCenterStep = dynamic(
   () => import("../components/ReportCenterStep"),
   {
@@ -74,6 +81,7 @@ const STEPS = Object.freeze({
   HISTORY: 11,
   FAVORITES: 12,
   REPORT_CENTER: 13,
+  QUESTION_BANK: 14,
 });
 
 function createInterviewId() {
@@ -545,6 +553,10 @@ export default function Home() {
     openPage(STEPS.FAVORITES);
   }
 
+  function handleOpenQuestionBank() {
+    openPage(STEPS.QUESTION_BANK);
+  }
+
   function handleOpenReport() {
     setReportCenterTab("report");
     if (step !== STEPS.REPORT_CENTER) {
@@ -698,6 +710,10 @@ export default function Home() {
       return "favorites";
     }
 
+    if (step === STEPS.QUESTION_BANK) {
+      return "questionBank";
+    }
+
     if (step === STEPS.NOTES) {
       return "notes";
     }
@@ -741,6 +757,7 @@ export default function Home() {
           onNewInterview={restartInterview}
           onOpenHistory={handleOpenHistory}
           onOpenFavorites={handleOpenFavorites}
+          onOpenQuestionBank={handleOpenQuestionBank}
           onOpenReport={handleOpenReport}
           onOpenPlan={handleOpenPlan}
           onOpenNotes={handleOpenNotes}
@@ -902,6 +919,10 @@ export default function Home() {
 
   if (step === STEPS.FAVORITES) {
     return withHeader(<FavoritesStep />);
+  }
+
+  if (step === STEPS.QUESTION_BANK) {
+    return withHeader(<QuestionBankStep />);
   }
 
   if (step === STEPS.REPORT_CENTER) {

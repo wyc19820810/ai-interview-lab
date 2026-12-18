@@ -54,6 +54,16 @@ async function main() {
       await connection.query(sql);
     }
 
+    try {
+      await connection.query(
+        "ALTER TABLE interview_messages ADD COLUMN answer_outline LONGTEXT NULL AFTER content"
+      );
+    } catch (error) {
+      if (error.code !== "ER_DUP_FIELDNAME") {
+        throw error;
+      }
+    }
+
     console.log(`数据库 ${config.database} 初始化完成。`);
   } finally {
     await connection.end();

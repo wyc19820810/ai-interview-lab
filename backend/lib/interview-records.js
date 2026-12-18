@@ -4,6 +4,7 @@ import {
   calculateTotalScore,
 } from "../../shared/interview-config";
 import { attachQuestionBankAnswers } from "./question-bank";
+import { generateAnswerOutlines } from "./answer-outlines";
 
 export const MAX_FEEDBACK_LENGTH = 20000;
 export const MAX_IMPROVEMENT_PLAN_LENGTH = 50000;
@@ -138,7 +139,8 @@ export function serializeInterviewDetail(row, messages) {
 export async function getInterviewDetail(
   userId,
   interviewId,
-  executor = getPool()
+  executor = getPool(),
+  options = {}
 ) {
   const [sessions] = await executor.execute(
     `SELECT id, client_id, position, difficulty, stress_mode, brain_teaser,
@@ -156,7 +158,7 @@ export async function getInterviewDetail(
   }
 
   const [messages] = await executor.execute(
-    `SELECT role, content
+    `SELECT id, role, content, answer_outline
        FROM interview_messages
       WHERE interview_id = ?
       ORDER BY message_index ASC`,
@@ -164,6 +166,7 @@ export async function getInterviewDetail(
   );
 
   const detail = serializeInterviewDetail(sessions[0], messages);
+  const answersByIndex = new Map();
 
   try {
     const assistantMessages = detail.messages
@@ -183,35 +186,135 @@ export async function getInterviewDetail(
         assistantMessages,
         executor
       );
-      const answersByIndex = new Map(
-        answers.map((item) => [item.id, item])
-      );
-
-      detail.messages = detail.messages.map((message, index) => {
-        if (message.role !== "assistant") {
-          return message;
-        }
-
-        const answer = answersByIndex.get(index);
-
-        if (!answer) {
-          return message;
-        }
-
-        return {
-          ...message,
-          answer: answer.answer || null,
-          scoring: answer.scoring || null,
-          matchedQuestion: answer.matchedQuestion || null,
-          answerBank: answer.answerBank || null,
-          answerBankLabel: answer.answerBankLabel || "",
-          answerCategory: answer.answerCategory || "",
-          answerDifficulty: answer.answerDifficulty || "",
-        };
+      answers.forEach((item) => {
+        answersByIndex.set(item.id, item);
       });
     }
   } catch (error) {
     console.error("读取面试记录标准答案失败：", error);
+  }
+
+  const emptyAnswer = {
+    answer: null,
+    scoring: null,
+    matchedQuestion: null,
+    answerBank: null,
+    answerBankLabel: "",
+    answerCategory: "",
+    answerDifficulty: "",
+    answerSource: null,
+  };
+
+  detail.messages = detail.messages.map((message, index) => {
+    if (message.role !== "assistant") {
+      return message;
+    }
+
+    const bankAnswer = answersByIndex.get(index);
+    const outline = messages[index]?.answer_outline || "";
+
+    if (bankAnswer?.answer) {
+      return {
+        ...message,
+        ...emptyAnswer,
+        answer: bankAnswer.answer,
+        scoring: bankAnswer.scoring || null,
+        matchedQuestion: bankAnswer.matchedQuestion || null,
+        answerBank: bankAnswer.answerBank || null,
+        answerBankLabel: bankAnswer.answerBankLabel || "",
+        answerCategory: bankAnswer.answerCategory || "",
+        answerDifficulty: bankAnswer.answerDifficulty || "",
+        answerSource: "bank",
+      };
+    }
+
+    if (outline) {
+      return {
+        ...message,
+        ...emptyAnswer,
+        answer: outline,
+        answerSource: "outline",
+      };
+    }
+
+    return { ...message, ...emptyAnswer };
+  });
+
+  if (options.withOutlines) {
+    const targets = detail.messages
+      .map((message, index) => {
+        if (message.role !== "assistant" || message.answer) {
+          return null;
+        }
+
+        let previousUser = "";
+
+        for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+          if (detail.messages[cursor].role === "user") {
+            previousUser = detail.messages[cursor].content;
+            break;
+          }
+        }
+
+        return {
+          id: index,
+          message: message.content,
+          previousUser,
+        };
+      })
+      .filter(Boolean);
+
+    if (targets.length > 0) {
+      try {
+        const { outlines, error } = await generateAnswerOutlines({
+          position: detail.position,
+          difficulty: detail.difficulty,
+          targets,
+          request: options.request,
+        });
+
+        if (error) {
+          console.error("生成面试答题思路失败：", error);
+        }
+
+        for (const target of targets) {
+          const outline = outlines.get(target.id);
+
+          if (!outline) {
+            continue;
+          }
+
+          const databaseMessage = messages[target.id];
+          const message = detail.messages[target.id];
+
+          if (!message) {
+            continue;
+          }
+
+          try {
+            if (databaseMessage?.id) {
+              await executor.execute(
+                `UPDATE interview_messages
+                    SET answer_outline = ?
+                  WHERE id = ? AND interview_id = ?`,
+                [outline, databaseMessage.id, interviewId]
+              );
+            }
+          } catch (error) {
+            console.error("保存面试答题思路失败：", error);
+          }
+
+          detail.messages[target.id] = {
+            ...message,
+            ...emptyAnswer,
+            answer: outline,
+            answerSource: "outline",
+          };
+        }
+      } catch (error) {
+        console.error("生成面试答题思路失败：", error);
+      }
+    }
   }
 
   return detail;

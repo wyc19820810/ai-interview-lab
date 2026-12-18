@@ -13,7 +13,7 @@ async function getRecordId(context) {
   return parsePositiveInteger(params?.id);
 }
 
-export async function GET(_request, context) {
+export async function GET(request, context) {
   const auth = await requireUser();
 
   if (auth.response) {
@@ -26,8 +26,16 @@ export async function GET(_request, context) {
     return noStoreJson({ error: "无效的面试记录编号。" }, { status: 400 });
   }
 
+  const withOutlines =
+    new URL(request.url).searchParams.get("withOutlines") === "1";
+
   try {
-    const interview = await getInterviewDetail(auth.user.id, interviewId);
+    const interview = await getInterviewDetail(
+      auth.user.id,
+      interviewId,
+      getPool(),
+      { withOutlines }
+    );
 
     if (!interview) {
       return noStoreJson({ error: "面试记录不存在。" }, { status: 404 });

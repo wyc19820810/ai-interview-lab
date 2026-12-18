@@ -104,6 +104,26 @@ export function getQuestionTypeForCategory(category) {
   );
 }
 
+const REFERENCE_BANK_TYPE_DESCRIPTIONS = Object.freeze({
+  technical: "概念定义、代码实现、对比辨析、原理机制与知识列举。",
+  project: "围绕项目目标、技术难点、取舍与结果深挖。",
+  scenario: "结合业务或线上场景分析约束、方案与验证。",
+  behavior: "沟通协作、冲突处理、学习能力与责任心。",
+});
+
+export const REFERENCE_BANK_TYPE_OPTIONS = Object.freeze([
+  ...QUESTION_TYPE_OPTIONS.map((option) => ({
+    ...option,
+    description: REFERENCE_BANK_TYPE_DESCRIPTIONS[option.key] || "",
+  })),
+  {
+    key: "brainteaser",
+    label: "脑洞题（共享）",
+    categories: [],
+    description: "Web 前端与 Python 算法方向共用的开放性思维题。",
+  },
+]);
+
 const DEFAULT_POSITION_EVALUATION = Object.freeze({
   focus: "结合岗位要求，综合考察知识基础、项目经验、表达能力、逻辑思维和岗位适配度。",
   weights: Object.freeze({
