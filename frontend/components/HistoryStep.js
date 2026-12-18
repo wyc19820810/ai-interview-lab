@@ -379,6 +379,15 @@ export default function HistoryStep() {
                                       position: detail.position,
                                       interviewId: detail.clientId,
                                       messageIndex: index,
+                                      answer: message.answer || "",
+                                      scoring: message.scoring || "",
+                                      answerSource: message.answerSource || "",
+                                      answerBankLabel:
+                                        message.answerBankLabel || "",
+                                      answerCategory:
+                                        message.answerCategory || "",
+                                      answerDifficulty:
+                                        message.answerDifficulty || "",
                                     })
                                   }
                                 />

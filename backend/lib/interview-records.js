@@ -5,6 +5,7 @@ import {
 } from "../../shared/interview-config";
 import { attachQuestionBankAnswers } from "./question-bank";
 import { generateAnswerOutlines } from "./answer-outlines";
+import { extractQuestionText } from "../../shared/question-text";
 
 export const MAX_FEEDBACK_LENGTH = 20000;
 export const MAX_IMPROVEMENT_PLAN_LENGTH = 50000;
@@ -166,6 +167,13 @@ export async function getInterviewDetail(
   );
 
   const detail = serializeInterviewDetail(sessions[0], messages);
+
+  detail.messages = detail.messages.map((message) =>
+    message.role === "assistant"
+      ? { ...message, content: extractQuestionText(message.content) }
+      : message
+  );
+
   const answersByIndex = new Map();
 
   try {

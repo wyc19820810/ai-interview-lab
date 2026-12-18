@@ -134,7 +134,9 @@ export default function FavoritesStep() {
                   {favorite.answer ? (
                     <div className="mt-4 rounded-xl bg-gray-50 px-4 py-3">
                       <p className="text-xs font-semibold text-gray-500">
-                        标准答案
+                        {favorite.answerSource === "outline"
+                          ? "答题思路"
+                          : "标准答案"}
                       </p>
                       <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
                         {favorite.answer}
@@ -149,9 +151,13 @@ export default function FavoritesStep() {
                           </pre>
                         </>
                       ) : null}
-                      {favorite.answerBankLabel ||
-                      favorite.answerCategory ||
-                      favorite.answerDifficulty ? (
+                      {favorite.answerSource === "outline" ? (
+                        <p className="mt-3 text-xs text-gray-400">
+                          根据当前面试内容生成的答题思路
+                        </p>
+                      ) : favorite.answerBankLabel ||
+                        favorite.answerCategory ||
+                        favorite.answerDifficulty ? (
                         <p className="mt-3 text-xs text-gray-400">
                           {[
                             favorite.answerBankLabel,

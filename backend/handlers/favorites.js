@@ -7,7 +7,7 @@ import {
 } from "../../shared/interview-config";
 import {
   MAX_FAVORITE_QUESTION_LENGTH,
-  normalizeFavoriteQuestion,
+  cleanFavoriteQuestion,
 } from "../../shared/favorite-utils";
 import {
   noStoreJson,
@@ -16,6 +16,9 @@ import {
 import { attachQuestionBankAnswers } from "../lib/question-bank";
 
 const MAX_SOURCE_INTERVIEW_ID_LENGTH = 64;
+const MAX_ANSWER_LENGTH = 50000;
+const MAX_SCORING_LENGTH = 50000;
+const MAX_ANSWER_LABEL_LENGTH = 100;
 const INTERVIEW_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 function hashQuestion(question) {
@@ -27,10 +30,40 @@ function parseMessageIndex(value) {
   return Number.isInteger(number) && number >= 0 ? number : null;
 }
 
+function normalizeOptionalText(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const text = value.normalize("NFC").trim();
+  return text || null;
+}
+
+function normalizeOptionalLabel(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const text = value.trim().slice(0, MAX_ANSWER_LABEL_LENGTH);
+  return text || null;
+}
+
+function resolveAnswerSource(value, hasAnswer, hasBankLabel) {
+  if (!hasAnswer) {
+    return null;
+  }
+
+  if (value === "bank" || value === "outline") {
+    return value;
+  }
+
+  return hasBankLabel ? "bank" : "outline";
+}
+
 function serializeFavorite(row) {
   return {
     id: Number(row.id),
-    question: row.question,
+    question: cleanFavoriteQuestion(row.question),
     position: row.position || "",
     sourceInterviewId: row.source_interview_id || "",
     sourceMessageIndex:
@@ -38,6 +71,12 @@ function serializeFavorite(row) {
       row.source_message_index === undefined
         ? null
         : Number(row.source_message_index),
+    answer: row.answer || null,
+    scoring: row.scoring || null,
+    answerSource: row.answer_source || null,
+    answerBankLabel: row.answer_bank_label || "",
+    answerCategory: row.answer_category || "",
+    answerDifficulty: row.answer_difficulty || "",
     createdAt: row.created_at
       ? new Date(row.created_at).toISOString()
       : null,
@@ -46,19 +85,87 @@ function serializeFavorite(row) {
 
 async function withQuestionBankAnswers(favorites) {
   try {
-    return await attachQuestionBankAnswers(favorites);
+    const matchedFavorites = await attachQuestionBankAnswers(favorites);
+
+    return matchedFavorites.map((favorite, index) => {
+      if (favorite.answer) {
+        return {
+          ...favorite,
+          answerSource: "bank",
+        };
+      }
+
+      const original = favorites[index] || favorite;
+
+      return {
+        ...favorite,
+        answer: original.answer || null,
+        scoring: original.scoring || null,
+        answerSource: original.answerSource || null,
+        answerBankLabel: original.answerBankLabel || "",
+        answerCategory: original.answerCategory || "",
+        answerDifficulty: original.answerDifficulty || "",
+      };
+    });
   } catch (error) {
     console.error("读取收藏题标准答案失败：", error);
-    return favorites.map((favorite) => ({
-      ...favorite,
-      answer: null,
-      scoring: null,
-      matchedQuestion: null,
-      answerBank: null,
-      answerBankLabel: "",
-      answerCategory: "",
-      answerDifficulty: "",
-    }));
+    return favorites;
+  }
+}
+
+async function withSourceInterviewOutlines(userId, favorites) {
+  const candidates = favorites.filter(
+    (favorite) =>
+      !favorite.answer &&
+      favorite.sourceInterviewId &&
+      favorite.sourceMessageIndex !== null
+  );
+
+  if (candidates.length === 0) {
+    return favorites;
+  }
+
+  try {
+    const placeholders = candidates.map(() => "?").join(", ");
+    const [rows] = await getPool().execute(
+      `SELECT favorite.id AS favorite_id, message.answer_outline
+         FROM favorites favorite
+         JOIN interview_sessions session
+           ON session.client_id = favorite.source_interview_id
+          AND session.user_id = favorite.user_id
+         JOIN interview_messages message
+           ON message.interview_id = session.id
+          AND message.message_index = favorite.source_message_index
+        WHERE favorite.user_id = ?
+          AND favorite.id IN (${placeholders})
+          AND message.role = 'assistant'`,
+      [userId, ...candidates.map((favorite) => favorite.id)]
+    );
+
+    const outlines = new Map(
+      rows.map((row) => [Number(row.favorite_id), row.answer_outline || null])
+    );
+
+    return favorites.map((favorite) => {
+      if (favorite.answer) {
+        return favorite;
+      }
+
+      const outline = outlines.get(favorite.id);
+
+      if (!outline) {
+        return favorite;
+      }
+
+      return {
+        ...favorite,
+        answer: outline,
+        answerSource: "outline",
+      };
+    });
+  } catch (error) {
+    console.error("读取收藏题答题思路失败：", error);
+    return favorites;
   }
 }
 
@@ -72,16 +179,19 @@ export async function GET() {
   try {
     const [rows] = await getPool().execute(
       `SELECT id, question, position, source_interview_id,
-              source_message_index, created_at
+              source_message_index, answer, scoring, answer_source,
+              answer_bank_label, answer_category, answer_difficulty,
+              created_at
          FROM favorites
         WHERE user_id = ?
         ORDER BY created_at DESC, id DESC`,
       [auth.user.id]
     );
 
-    const favorites = await withQuestionBankAnswers(
+    let favorites = await withQuestionBankAnswers(
       rows.map(serializeFavorite)
     );
+    favorites = await withSourceInterviewOutlines(auth.user.id, favorites);
 
     return noStoreJson({ favorites });
   } catch (error) {
@@ -105,7 +215,7 @@ export async function POST(request) {
   }
 
   const payload = body || {};
-  const question = normalizeFavoriteQuestion(payload.question);
+  const question = cleanFavoriteQuestion(payload.question);
 
   if (!question) {
     return noStoreJson({ error: "收藏的题目不能为空。" }, { status: 400 });
@@ -125,6 +235,29 @@ export async function POST(request) {
   const sourceInterviewId =
     typeof payload.interviewId === "string" ? payload.interviewId.trim() : "";
   const sourceMessageIndex = parseMessageIndex(payload.messageIndex);
+  const answer = normalizeOptionalText(payload.answer);
+  const scoring = normalizeOptionalText(payload.scoring);
+
+  if (answer && answer.length > MAX_ANSWER_LENGTH) {
+    return noStoreJson({ error: "收藏的标准答案内容过长。" }, { status: 400 });
+  }
+
+  if (scoring && scoring.length > MAX_SCORING_LENGTH) {
+    return noStoreJson({ error: "收藏的评分标准内容过长。" }, { status: 400 });
+  }
+
+  const answerBankLabel = normalizeOptionalLabel(payload.answerBankLabel);
+  const answerCategory = normalizeOptionalLabel(payload.answerCategory);
+  const answerDifficulty = normalizeOptionalLabel(payload.answerDifficulty);
+  const hasAnswer = Boolean(answer);
+  const answerSource = resolveAnswerSource(
+    payload.answerSource,
+    hasAnswer,
+    Boolean(answerBankLabel)
+  );
+  const storedAnswerBankLabel = hasAnswer ? answerBankLabel : null;
+  const storedAnswerCategory = hasAnswer ? answerCategory : null;
+  const storedAnswerDifficulty = hasAnswer ? answerDifficulty : null;
 
   if (sourceInterviewId) {
     if (
@@ -145,9 +278,17 @@ export async function POST(request) {
     await pool.execute(
       `INSERT INTO favorites
          (user_id, question_hash, question, position,
-          source_interview_id, source_message_index)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE id = id`,
+          source_interview_id, source_message_index,
+          answer, scoring, answer_source, answer_bank_label,
+          answer_category, answer_difficulty)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         answer = COALESCE(answer, VALUES(answer)),
+         scoring = COALESCE(scoring, VALUES(scoring)),
+         answer_source = COALESCE(answer_source, VALUES(answer_source)),
+         answer_bank_label = COALESCE(answer_bank_label, VALUES(answer_bank_label)),
+         answer_category = COALESCE(answer_category, VALUES(answer_category)),
+         answer_difficulty = COALESCE(answer_difficulty, VALUES(answer_difficulty))`,
       [
         auth.user.id,
         questionHash,
@@ -157,23 +298,32 @@ export async function POST(request) {
         sourceMessageIndex === null
           ? null
           : sourceMessageIndex,
+        answer,
+        scoring,
+        answerSource,
+        storedAnswerBankLabel,
+        storedAnswerCategory,
+        storedAnswerDifficulty,
       ]
     );
 
     const [rows] = await pool.execute(
       `SELECT id, question, position, source_interview_id,
-              source_message_index, created_at
+              source_message_index, answer, scoring, answer_source,
+              answer_bank_label, answer_category, answer_difficulty,
+              created_at
          FROM favorites
         WHERE user_id = ? AND question_hash = ?
         LIMIT 1`,
       [auth.user.id, questionHash]
     );
 
-    const [favorite] = await withQuestionBankAnswers([
+    let favorites = await withQuestionBankAnswers([
       serializeFavorite(rows[0]),
     ]);
+    favorites = await withSourceInterviewOutlines(auth.user.id, favorites);
 
-    return noStoreJson({ favorite });
+    return noStoreJson({ favorite: favorites[0] });
   } catch (error) {
     return serviceError(error, "收藏题目失败，请稍后再试。");
   }

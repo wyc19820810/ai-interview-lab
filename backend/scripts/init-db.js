@@ -64,6 +64,27 @@ async function main() {
       }
     }
 
+    const favoriteColumns = [
+      ["answer", "LONGTEXT NULL"],
+      ["scoring", "LONGTEXT NULL"],
+      ["answer_source", "VARCHAR(20) NULL"],
+      ["answer_bank_label", "VARCHAR(100) NULL"],
+      ["answer_category", "VARCHAR(100) NULL"],
+      ["answer_difficulty", "VARCHAR(50) NULL"],
+    ];
+
+    for (const [column, definition] of favoriteColumns) {
+      try {
+        await connection.query(
+          `ALTER TABLE favorites ADD COLUMN ${quoteIdentifier(column)} ${definition}`
+        );
+      } catch (error) {
+        if (error.code !== "ER_DUP_FIELDNAME") {
+          throw error;
+        }
+      }
+    }
+
     console.log(`数据库 ${config.database} 初始化完成。`);
   } finally {
     await connection.end();

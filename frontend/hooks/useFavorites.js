@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MAX_FAVORITE_QUESTION_LENGTH,
-  normalizeFavoriteQuestion,
+  cleanFavoriteQuestion,
 } from "../../shared/favorite-utils";
 import {
   addFavorite,
@@ -49,24 +49,24 @@ export function useFavorites() {
   const favoriteByQuestion = useMemo(() => {
     const map = new Map();
     favorites.forEach((item) => {
-      map.set(normalizeFavoriteQuestion(item.question), item);
+      map.set(cleanFavoriteQuestion(item.question), item);
     });
     return map;
   }, [favorites]);
 
   const isFavorite = useCallback(
-    (question) => favoriteByQuestion.has(normalizeFavoriteQuestion(question)),
+    (question) => favoriteByQuestion.has(cleanFavoriteQuestion(question)),
     [favoriteByQuestion]
   );
 
   const isPending = useCallback(
-    (question) => Boolean(pendingKeys[normalizeFavoriteQuestion(question)]),
+    (question) => Boolean(pendingKeys[cleanFavoriteQuestion(question)]),
     [pendingKeys]
   );
 
   const toggleFavorite = useCallback(
     async (question, meta = {}) => {
-      const normalized = normalizeFavoriteQuestion(question);
+      const normalized = cleanFavoriteQuestion(question);
 
       if (!normalized) {
         setError("收藏的题目不能为空。");
@@ -101,6 +101,12 @@ export function useFavorites() {
           position: meta.position || "",
           interviewId: meta.interviewId || "",
           messageIndex: meta.messageIndex,
+          answer: meta.answer || "",
+          scoring: meta.scoring || "",
+          answerSource: meta.answerSource || "",
+          answerBankLabel: meta.answerBankLabel || "",
+          answerCategory: meta.answerCategory || "",
+          answerDifficulty: meta.answerDifficulty || "",
         });
 
         if (created) {

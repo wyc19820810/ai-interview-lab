@@ -20,7 +20,7 @@
 - **面试报告**：生成专业知识、专业技能经验、语言表达与沟通、逻辑思维、岗位适配度五个维度的评分及综合得分。
 - **个性化提升方案**：结合完整面试记录、五维评分、岗位权重和回答证据生成 Markdown 提升方案；页面展示评分依据与关注优先级，按标题、列表和加粗/下划线/大字号排版，并支持重新生成。
 - **持久化面试记录**：完成的面试自动保存问答、报告、提升方案、配置与简历快照；登录后可按账号在顶部“面试记录”中查看纯问答过程，并按 Web 前端 / Python 算法方向切换；考官题目下方可展开查看匹配到的标准答案，题库未匹配时可查看按当前面试内容生成的答题思路，在独立的“面试报告”“提升报告”页面回看结果。
-- **题目收藏**：文字面试和面试记录中的考官问题都可以星标收藏，按账号持久化；顶部“收藏题”页面集中查看、取消收藏，并可按岗位方向切换。
+- **题目收藏**：文字面试和面试记录中的考官问题都可以星标收藏，按账号持久化；收藏时会同步保存标准答案或答题思路，顶部“收藏题”页面集中查看、取消收藏，并可按岗位方向切换。
 - **题库驱动面试**：内置前端 208 题、Python 110 题、脑洞 520 题（合计 838 题，其中 Python 包含官方 87 题、5 道补漏题和 18 道岗位化扩展题）；前端与 Python 岗位题库互相隔离，脑洞题库两个方向共用。岗位题库覆盖技术知识、项目经历深挖、场景题、行为题四类；AI 面试优先从对应岗位题库和共享脑洞题库的候选题中组织提问，并结合本轮简历；收藏题命中题库时显示标准答案与评分标准。顶部“参考题库”页面可按方向与题型浏览全部题库题、标准答案与评分标准。
 - **参考题库**：登录后通过顶部“参考题库”进入；支持在 Web 前端 / Python 算法方向之间切换，左侧按技术知识、项目经历深挖、场景题、行为题、脑洞题（共享）分类筛选，右侧展示对应题目、标准答案和评分标准；默认打开 Web 前端的技术知识。
 - **本地知识库与轻量 RAG**：`backend/data/knowledge-base/` 提供 Web 前端、Python 算法和共享行为面的核心技术栈、常见面试考点、优秀回答范例等 Markdown 资料；面试对话、评分报告和提升方案会按岗位与近期对话内容检索知识块并注入提示词，作为本地检索增强生成的参考资料。
@@ -92,7 +92,7 @@ DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
 npm run db:init
 ```
 
-该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`、`resumes`、`interview_sessions`、`interview_messages`、`favorites` 和 `question_bank` 表。已有数据库也可以重复执行，脚本只会创建缺失的表，并幂等补齐 `interview_messages.answer_outline` 列。接着导入题库数据：
+该命令会依次执行 `backend/sql/*.sql`，创建 `users`、`auth_sessions`、`resumes`、`interview_sessions`、`interview_messages`、`favorites` 和 `question_bank` 表。已有数据库也可以重复执行，脚本只会创建缺失的表，并幂等补齐 `interview_messages.answer_outline` 列和 `favorites` 的答案/评分/来源字段。接着导入题库数据：
 
 ```bash
 npm run db:seed-questions
@@ -217,8 +217,8 @@ npm run db:seed-test
 7. **查看结果**：结束面试后，结束页会展示“您的得分”、本次已答题数和到秒的用时，再提供“查看面试报告”“个性化定制提升方案”“跳过”入口。面试报告显示按岗位权重计算的综合得分、岗位评估重点、权重和五维评分标准；提升方案会列出作为依据的五维得分、权重与关注优先级，按 Markdown 标题、列表和重点强调排版，重点关键词使用加粗、下划线和略大字号，AI 会结合本地知识库与本轮简历给出更贴合经历的建议，但评分只基于面试回答。报告和方案页面都可以导出 PDF。
 8. **后续操作**：在“接下来你想做什么？”页面可以查看排行榜、再来一次或进入笔记页；面试记录不再放在这里。
 9. **页眉导航与复盘**：登录后除进行中的面试间外，页面顶部固定显示全局页眉，包含“首页、新面试、面试记录、收藏题、参考题库、面试报告、提升报告、笔记、排行榜”按钮，以及当前昵称和退出登录入口；点击“首页”回到欢迎页。
-   - “面试记录”只展示每场面试的提问和回答（文字面试直接保存，语音面试的回答也会转成文字保存），不混入报告和简历；页面顶部提供 Web 前端 / Python 算法方向切换，只显示所选方向的记录；每条考官题目下方提供“展开/收起标准答案”折叠区，命中题库时显示标准答案、评分标准与来源，未命中时若已生成答题思路则显示“展开/收起答题思路”，若也未生成则提示暂未匹配；
-   - “收藏题”集中展示在文字面试和面试记录中收藏的考官问题，并可按岗位方向切换；命中题库的题目会同时显示标准答案、评分标准（如有）和所属题库分类；
+   - “面试记录”只展示每场面试的提问和回答（文字面试直接保存，语音面试的回答也会转成文字保存），不混入报告和简历；读取时去除题目前置问候/寒暄，只显示实际题目；页面顶部提供 Web 前端 / Python 算法方向切换，只显示所选方向的记录；每条考官题目下方提供“展开/收起标准答案”折叠区，命中题库时显示标准答案、评分标准与来源，未命中时若已生成答题思路则显示“展开/收起答题思路”，若也未生成则提示暂未匹配；
+   - “收藏题”集中展示在文字面试和面试记录中收藏的考官问题，并可按岗位方向切换；收藏时一并保存标准答案或答题思路，读取时同样去除题目前置问候语；命中题库的题目会同时显示标准答案、评分标准（如有）和所属题库分类；
    - “面试报告”和“提升报告”用于回看已保存的评分或提升方案，没有提升方案时可以在页面内生成；
    - “面试记录”“收藏题”“面试报告”“提升报告”页面右上角都有“导出 PDF”按钮，在浏览器中生成 A4 PDF。
    - “笔记”页左侧是过往笔记列表，右侧是当前笔记的富文本编辑器；可点击打开、继续修改、新建、重命名或删除笔记；修改会自动保存到当前浏览器；工具栏可设置字号、文字颜色、背景高亮（含“无高亮”）以及撤销/重做和插入本地图片；选中文字或列表序号后右键可打开格式菜单并重新编号列表；导出 PDF 只包含当前打开的笔记。
@@ -359,11 +359,12 @@ ai-interview-lab-main/
 │   └── sql/
 │       ├── 001_init.sql           # 用户、会话与简历表结构
 │       ├── 002_interview_history.sql # 面试记录与对话表结构（含 answer_outline 列）
-│       ├── 003_favorites.sql      # 收藏题表结构
+│       ├── 003_favorites.sql      # 收藏题表结构（含答案与答题思路来源字段）
 │       └── 004_question_bank.sql  # 题库表结构
 ├── shared/
 │   ├── credentials.js             # 昵称/密码校验（含 bcrypt 72 字节限制）
-│   ├── favorite-utils.js          # 收藏题规范化与长度限制
+│   ├── favorite-utils.js          # 收藏题清洗/规范化与长度限制
+│   ├── question-text.js           # 题目前置问候语清洗
 │   ├── interview-config.js        # 岗位、题型、评估权重、难度、轮数、时长与评分维度
 │   └── resume-config.js           # 简历文件类型、大小与文本长度限制
 ├── public/
@@ -387,7 +388,7 @@ ai-interview-lab-main/
 | `resumes` | 用户当前简历 | `user_id`、`original_name`、`storage_path`、`file_size`、`extracted_text`、`parse_status`、`is_current` |
 | `interview_sessions` | 已结束的面试记录 | `user_id`、`client_id`、岗位/配置、简历快照、五维分数、总分、报告、提升方案、起止时间 |
 | `interview_messages` | 面试对话消息 | `interview_id`、`message_index`、`role`、`content`、`answer_outline`（按需生成的答题思路） |
-| `favorites` | 用户收藏的面试题 | `user_id`、`question_hash`（同用户题目去重）、`question`、`position`、来源面试与消息序号 |
+| `favorites` | 用户收藏的面试题 | `user_id`、`question_hash`（同用户题目去重）、`question`、`position`、来源面试与消息序号、答案/评分及答题思路来源字段 |
 | `question_bank` | AI 面试题库 | `bank`、`question_hash`、`question`、`answer`、`scoring`、`section_name`、`category`、`difficulty`、`source_order`、`is_extra` |
 
 - 密码使用 bcrypt（cost 10）哈希后保存，数据库不保存明文密码。
@@ -399,7 +400,7 @@ ai-interview-lab-main/
 - 删除用户时，其登录会话、简历和面试记录会通过外键级联删除。
 - 收藏题按用户隔离保存，同一用户重复收藏同一道题（规范化后文本相同）不会产生重复记录；删除用户时也会级联删除。
 - 题库数据由 `npm run db:seed-questions` 导入，按 `(bank, question_hash)` 幂等更新；题库分为前端 208 题、Python 110 题（官方 87 题、5 道补漏题和 18 道岗位化扩展题）和脑洞 520 题，其中脑洞题库由前端和 Python 方向共用。
-- 收藏题表本身不保存标准答案；读取收藏题时，会按岗位匹配方向题库（前端或 Python）及共享脑洞题库，再按规范化题干的包含关系动态附加 `answer`、`scoring` 等字段。
+- 收藏题表保存收藏时的答案快照（`answer`、`scoring`、`answer_source`、题库标签等）；读取时仍优先按岗位匹配方向题库（前端或 Python）及共享脑洞题库，未命中时返回已保存的答题思路/答案；旧收藏缺少答案字段时，会从来源面试记录的 `answer_outline` 回填。
 
 ## API 说明
 
@@ -511,7 +512,7 @@ ai-interview-lab-main/
 
 #### `GET /api/interviews/[id]`
 
-返回当前用户的一条完整面试记录，包含 `report`、`messages`、`plan`、`resumeText`、`resumeName` 和面试配置。`messages` 中 role 为 `assistant` 的题目会优先按当前岗位题库与共享脑洞题库匹配，命中时附带 `answer`、`scoring`、`matchedQuestion`、`answerBank`、`answerBankLabel`、`answerCategory`、`answerDifficulty`，`answerSource` 为 `bank`；未命中题库但存在已保存的 `answer_outline` 时，`answer` 为答题思路、`answerSource` 为 `outline`；都没有时 `answer`/`scoring` 为 `null`、`answerSource` 为 `null` 且字符串字段为空。请求 `?withOutlines=1` 时，只对无题库答案且无已保存答题思路的 assistant 题目，按当前岗位、难度、题目和上一轮用户回答生成 3–6 条答题思路并写回 `interview_messages.answer_outline`；DeepSeek 未配置或生成失败时仍返回原记录。记录不存在或不属于当前用户时返回 `404`。
+返回当前用户的一条完整面试记录，包含 `report`、`messages`、`plan`、`resumeText`、`resumeName` 和面试配置。`messages` 中 role 为 `assistant` 的题目会先去除非题目的前置问候语，再优先按当前岗位题库与共享脑洞题库匹配，命中时附带 `answer`、`scoring`、`matchedQuestion`、`answerBank`、`answerBankLabel`、`answerCategory`、`answerDifficulty`，`answerSource` 为 `bank`；未命中题库但存在已保存的 `answer_outline` 时，`answer` 为答题思路、`answerSource` 为 `outline`；都没有时 `answer`/`scoring` 为 `null`、`answerSource` 为 `null` 且字符串字段为空。请求 `?withOutlines=1` 时，只对无题库答案且无已保存答题思路的 assistant 题目，按当前岗位、难度、题目和上一轮用户回答生成 3–6 条答题思路并写回 `interview_messages.answer_outline`；DeepSeek 未配置或生成失败时仍返回原记录。记录不存在或不属于当前用户时返回 `404`。
 
 #### `PATCH /api/interviews/[id]`
 
@@ -533,7 +534,7 @@ ai-interview-lab-main/
 
 ### 收藏题接口（需登录）
 
-收藏题接口统一返回 `Cache-Control: no-store`，只允许读取、添加或删除当前登录用户自己的收藏。题目长度上限为 4000 个字符，保存时会统一 Unicode 形式、换行和首尾空白；同一用户重复收藏规范化后相同的题目不会产生第二条记录。
+收藏题接口统一返回 `Cache-Control: no-store`，只允许读取、添加或删除当前登录用户自己的收藏。题目长度上限为 4000 个字符；保存时会先去除题目前置的问候/寒暄段落，再统一 Unicode 形式、换行和首尾空白；同一用户重复收藏规范化后相同的题目不会产生第二条记录。
 
 #### `GET /api/favorites`
 
@@ -551,6 +552,7 @@ ai-interview-lab-main/
       "createdAt": "2026-12-16T10:20:03.000Z",
       "answer": "TCP 连接本质上是通信双方维护的一对状态，不是物理线路。……",
       "scoring": null,
+      "answerSource": "bank",
       "matchedQuestion": "到底什么是 TCP 连接？",
       "answerBank": "frontend",
       "answerBankLabel": "前端题库",
@@ -561,7 +563,7 @@ ai-interview-lab-main/
 }
 ```
 
-每个收藏对象会在原有字段之外附带题库匹配结果：岗位为前端或 Python 时，只会在对应方向题库和共享脑洞题库中查找；题库题目文本完整出现在收藏文本中（忽略大小写、空白与标点）时，按最长匹配题目返回标准答案。未命中题库时 `answer`、`scoring`、`matchedQuestion`、`answerBank` 为 `null`，其余字符串字段为空字符串。
+每个收藏对象会在原有字段之外附带题库匹配结果：岗位为前端或 Python 时，只会在对应方向题库和共享脑洞题库中查找；题库题目文本完整出现在收藏文本中（忽略大小写、空白与标点）时，按最长匹配题目返回标准答案。读取时题库命中优先，`answerSource` 为 `bank`；未命中时返回收藏时保存的答案或答题思路，`answerSource` 常见为 `outline`；旧收藏没有答案字段时，若来源面试消息已有 `answer_outline` 会自动回填。未命中且无保存内容时 `answer`、`scoring`、`matchedQuestion`、`answerBank`、`answerSource` 为 `null`，其余字符串字段为空字符串。
 
 #### `POST /api/favorites`
 
@@ -576,6 +578,8 @@ ai-interview-lab-main/
 }
 ```
 
+可选字段 `answer`、`scoring`、`answerSource`、`answerBankLabel`、`answerCategory`、`answerDifficulty` 用于在收藏时保存历史消息上的标准答案或答题思路快照；`answerSource` 支持 `bank` 或 `outline`，未传且存在答案时会按是否带有 `answerBankLabel` 推断。保存题目时同样会先去除前置问候语；重复收藏同一规范化题目时，只补充原来为空的答案字段，不覆盖已有值。
+
 成功返回 `200` 和收藏后的完整对象：
 
 ```json
@@ -586,10 +590,11 @@ ai-interview-lab-main/
     "position": "Web前端工程师",
     "sourceInterviewId": "7f2a9c1e-...",
     "sourceMessageIndex": 0,
-    "createdAt": "2026-12-16T10:20:03.000Z",
-    "answer": "TCP 连接本质上是通信双方维护的一对状态，不是物理线路。……",
-    "scoring": null,
-    "matchedQuestion": "到底什么是 TCP 连接？",
+      "createdAt": "2026-12-16T10:20:03.000Z",
+      "answer": "TCP 连接本质上是通信双方维护的一对状态，不是物理线路。……",
+      "scoring": null,
+      "answerSource": "bank",
+      "matchedQuestion": "到底什么是 TCP 连接？",
     "answerBank": "frontend",
     "answerBankLabel": "前端题库",
     "answerCategory": "概念定义题",
@@ -598,7 +603,7 @@ ai-interview-lab-main/
 }
 ```
 
-题目为空或格式不正确返回 `400`；未登录返回 `401`。
+题目为空、题目或可选答案字段超长、来源面试标识格式不正确时返回 `400`；未登录返回 `401`。
 
 #### `DELETE /api/favorites/[id]`
 
@@ -797,10 +802,10 @@ ai-interview-lab-main/
 
 - 用户账号与会话保存在 MySQL 的 `users`、`auth_sessions` 表中。
 - 当前简历的文件保存在 `backend/uploads/resumes/`，数据库 `resumes` 表只保存文件名、私有存储路径、MIME 类型、文件大小、解析文本和当前标记。
-- 已完成的面试会保存到 MySQL 的 `interview_sessions` 和 `interview_messages` 表：包括岗位、难度与模式、问答、报告、提升方案、简历名称与文本快照、起止时间。顶部“面试记录”页只展示其中的提问和回答；读取详情时，assistant 题目会先按岗位方向题库和脑洞题库匹配答案；未匹配时可按需根据当前面试内容生成“答题思路”并保存到 `interview_messages.answer_outline`，旧记录的该字段可为空。“面试报告”“提升报告”页面读取同一记录来展示评分或提升方案。
-- 收藏题保存在 MySQL 的 `favorites` 表中，按用户隔离并按规范化题目去重；它不依赖浏览器本地存储。
+- 已完成的面试会保存到 MySQL 的 `interview_sessions` 和 `interview_messages` 表：包括岗位、难度与模式、问答、报告、提升方案、简历名称与文本快照、起止时间。顶部“面试记录”页只展示其中的提问和回答；读取/展示 assistant 题目时会去掉前置问候语，并先按岗位方向题库和脑洞题库匹配答案；未匹配时可按需根据当前面试内容生成“答题思路”并保存到 `interview_messages.answer_outline`，旧记录的该字段可为空。“面试报告”“提升报告”页面读取同一记录来展示评分或提升方案。
+- 收藏题保存在 MySQL 的 `favorites` 表中，按用户隔离并按规范化题目去重；记录题目文本、岗位、来源面试/消息以及收藏时的答案快照（`answer`、`scoring`、`answer_source`、题库标签等），不依赖浏览器本地存储。读取时同样清洗题目前置问候语。
 - 三份题库的整理结果保存在 `backend/data/question-banks/*.json`（共 838 题），通过 `npm run db:seed-questions` 写入 MySQL 的 `question_bank` 表；前端、Python、脑洞题库分别以 `frontend`、`python`、`brainteaser` 标记。
-- 收藏题的标准答案不单独保存在 `favorites` 表中，而是在读取收藏题时按岗位方向题库和共享脑洞题库动态匹配后返回。
+- 收藏题读取时优先用岗位方向题库和共享脑洞题库的标准答案；未命中题库时使用收藏时保存的答案/答题思路，旧收藏缺少答案时再从来源面试消息的 `answer_outline` 回填。
 - 岗位本地知识库保存在 `backend/data/knowledge-base/` 的 Markdown 文件中，面试、报告和提升方案请求会按岗位和近期对话内容检索并注入提示词；这些知识块只作为参考，不被当作候选人的回答。
 - PDF 导出完全在浏览器端完成，导出的 A4 PDF 由页面内容截图分页生成，不会上传数据到额外服务。
 - 面试进行中的对话、报告、提升方案和当前步骤仍保存在 React 内存状态中；刷新页面后会保持登录，但未完成的面试不会恢复，也不会生成历史记录。完成面试并生成报告后才会写入历史。
@@ -821,7 +826,7 @@ ai-interview-lab-main/
 - 简历文件保存在本机文件系统，未实现病毒扫描、对象存储或多机共享；公开部署时应补充安全扫描、访问控制和备份策略。
 - 题库为固定资料导入，候选题由数据库按岗位筛选后写入模型提示，模型必须完整保留候选题原题干（可追加个性化追问），但仍可能自行提出题库外的新问题；题库更新需要修改 `backend/data/question-banks/*.json` 后重新执行 `npm run db:seed-questions`，当前没有后台题库管理界面。
 - 本地知识库采用 Markdown 分块 + 关键词/中文双字评分的轻量检索，不使用向量数据库或嵌入模型；面试和报告会参考检索到的知识块，但不能保证每次命中最相关的内容。
-- 收藏题和面试记录中题目的标准答案均按规范化题干的包含关系匹配；如果 AI 把题目大幅改写、拆成多句或未使用题库原题，收藏题可能无法匹配到标准答案但仍会保存；面试记录在有 DeepSeek API key 时可按需生成并缓存“答题思路”，未生成时显示暂未匹配。
+- 收藏题和面试记录中题目的标准答案均按规范化题干的包含关系匹配；如果 AI 把题目大幅改写、拆成多句或未使用题库原题，可能无法匹配到标准答案，此时收藏题会使用收藏时保存的答案/答题思路（若已有）；面试记录在有 DeepSeek API key 时可按需生成并缓存“答题思路”，未生成且未保存时显示暂未匹配。读取和收藏时会去除题目前置问候语，但不会改写题目正文。
 - 题库由 Word 文档自动整理，原文档中部分代码行的排版粘连会保留，答案内容未逐题人工校对。
 - 排行榜和笔记仅保存在当前浏览器；多人使用同一浏览器时会共享这些本地数据。
 - 笔记图片会显著占用 localStorage 空间，空间不足时页面会提示自动保存失败；请删除部分图片/笔记，或先导出当前笔记 PDF 后精简内容。浏览器隐私模式或禁用本地存储时也无法保存。

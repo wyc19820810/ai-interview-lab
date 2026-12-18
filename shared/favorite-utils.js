@@ -1,3 +1,5 @@
+import { extractQuestionText } from "./question-text.js";
+
 export const MAX_FAVORITE_QUESTION_LENGTH = 4000;
 
 export function normalizeFavoriteQuestion(value) {
@@ -11,4 +13,8 @@ export function normalizeFavoriteQuestion(value) {
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+export function cleanFavoriteQuestion(value) {
+  return normalizeFavoriteQuestion(extractQuestionText(value));
 }
