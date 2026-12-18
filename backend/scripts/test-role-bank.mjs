@@ -13,7 +13,9 @@ import {
 } from "../lib/question-bank.js";
 import {
   buildKnowledgeBasePrompt,
+  cleanQuestionText,
   getKnowledgeBasePromptContext,
+  loadQuestionBankChunks,
 } from "../lib/knowledge-base.js";
 
 const results = [];
@@ -198,21 +200,27 @@ try {
     position: "Python算法工程师",
     messages: [],
   });
+  const markdownChunks = (context) =>
+    context.chunks.filter((chunk) => chunk.kind !== "question-bank");
+  const questionBankChunks = (context) =>
+    context.chunks.filter((chunk) => chunk.kind === "question-bank");
 
   record(
-    "Web 前端本地知识库按方向与共享知识返回 4 个知识块",
-    webKnowledge.chunks.length === 4 &&
-      webKnowledge.chunks.filter((chunk) => chunk.kind === "direction")
+    "Web 前端本地知识库按方向与共享知识返回 4 个 Markdown 知识块",
+    markdownChunks(webKnowledge).length === 4 &&
+      markdownChunks(webKnowledge).filter((chunk) => chunk.kind === "direction")
         .length === 2 &&
-      webKnowledge.chunks.filter((chunk) => chunk.kind === "shared").length === 2
+      markdownChunks(webKnowledge).filter((chunk) => chunk.kind === "shared")
+        .length === 2
   );
 
   record(
-    "Python 算法本地知识库按方向与共享知识返回 4 个知识块",
-    pythonKnowledge.chunks.length === 4 &&
-      pythonKnowledge.chunks.filter((chunk) => chunk.kind === "direction")
+    "Python 算法本地知识库按方向与共享知识返回 4 个 Markdown 知识块",
+    markdownChunks(pythonKnowledge).length === 4 &&
+      markdownChunks(pythonKnowledge).filter((chunk) => chunk.kind === "direction")
         .length === 2 &&
-      pythonKnowledge.chunks.filter((chunk) => chunk.kind === "shared").length === 2
+      markdownChunks(pythonKnowledge).filter((chunk) => chunk.kind === "shared")
+        .length === 2
   );
 
   record(
@@ -224,7 +232,73 @@ try {
       webKnowledge.chunks.some((chunk) => chunk.source === "共享行为面知识库")
   );
 
+  const allBankChunks = loadQuestionBankChunks();
+  const bankCounts = Object.fromEntries(
+    ["frontend", "python", "brainteaser"].map((bank) => [
+      bank,
+      allBankChunks.filter((chunk) => chunk.bank === bank).length,
+    ])
+  );
+
+  record(
+    "三份题库共 838 题全部进入本地 RAG 知识库",
+    allBankChunks.length === 838 &&
+      bankCounts.frontend === 208 &&
+      bankCounts.python === 110 &&
+      bankCounts.brainteaser === 520 &&
+      allBankChunks.every(
+        (chunk) =>
+          chunk.kind === "question-bank" &&
+          chunk.title &&
+          chunk.content.includes("参考答案要点")
+      ),
+    `total=${allBankChunks.length} counts=${JSON.stringify(bankCounts)}`
+  );
+
+  record(
+    "RAG 题干不含 Markdown 加星号等格式标记，答案保留代码符号",
+    allBankChunks.every((chunk) => !/[*`]/.test(chunk.title)) &&
+      cleanQuestionText("Python 的 \\*\\*init\\*\\* 和 \\*\\*new\\*\\* 方法有什么区别？") ===
+        "Python 的 init 和 new 方法有什么区别？" &&
+      allBankChunks.some((chunk) =>
+        chunk.content.includes("def wrapper(*args, **kwargs)")
+      )
+  );
+
+  const frontendQuestionContext = await getKnowledgeBasePromptContext({
+    position: "Web前端工程师",
+    messages: [{ role: "user", content: "TCP 三次握手和四次挥手的过程" }],
+  });
+  const brainQuestionContext = await getKnowledgeBasePromptContext({
+    position: "Web前端工程师",
+    brainTeaser: true,
+    messages: [
+      {
+        role: "user",
+        content: "如果明天公司宣布全面转向 Agent 架构，你第一周会做什么？",
+      },
+    ],
+  });
+
+  record(
+    "RAG 按当前对话检索岗位题库，开启脑洞题后才注入共享脑洞题库",
+    questionBankChunks(frontendQuestionContext).some(
+      (chunk) => chunk.bank === "frontend"
+    ) &&
+      questionBankChunks(frontendQuestionContext).every(
+        (chunk) => chunk.bank === "frontend"
+      ) &&
+      questionBankChunks(brainQuestionContext).some(
+        (chunk) => chunk.bank === "brainteaser"
+      ) &&
+      questionBankChunks(webKnowledge).length <= 3,
+    `web=${questionBankChunks(webKnowledge).length} frontendTopic=${questionBankChunks(frontendQuestionContext).length} brainTopic=${questionBankChunks(brainQuestionContext).length}`
+  );
+
   const kbPrompt = buildKnowledgeBasePrompt(pythonKnowledge, {
+    mode: "interview",
+  }).join("\n");
+  const brainKbPrompt = buildKnowledgeBasePrompt(brainQuestionContext, {
     mode: "interview",
   }).join("\n");
 
@@ -232,6 +306,9 @@ try {
     "知识库提示词包含模式说明和检索到的内容",
     kbPrompt.includes("本地知识库") &&
       kbPrompt.includes("Python算法知识库") &&
+      kbPrompt.includes("Python 面试题库") &&
+      !kbPrompt.includes("脑洞题库") &&
+      brainKbPrompt.includes("脑洞题库") &&
       kbPrompt.includes("不要向候选人透露")
   );
 } catch (error) {

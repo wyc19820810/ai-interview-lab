@@ -261,3 +261,41 @@ export function saveNotesStore(notes, activeId) {
     return false;
   }
 }
+
+/**
+ * 读取旧版本保存在浏览器里的笔记，供登录后一次性迁移到云端。
+ * hasStored 为 false 时不要上传，避免把临时生成的空白笔记写入数据库。
+ */
+export function loadStoredNotesForMigration() {
+  if (typeof window === "undefined") {
+    return { hasStored: false, notes: [], activeId: null };
+  }
+
+  try {
+    const rawStore = window.localStorage.getItem(NOTES_V2_STORAGE_KEY);
+    const legacyContent = window.localStorage.getItem(NOTES_STORAGE_KEY);
+    const hasStored = Boolean(rawStore) || Boolean(legacyContent?.trim());
+
+    if (!hasStored) {
+      return { hasStored: false, notes: [], activeId: null };
+    }
+
+    const store = loadNotesStore();
+    return { hasStored: true, notes: store.notes, activeId: store.activeId };
+  } catch (error) {
+    return { hasStored: false, notes: [], activeId: null };
+  }
+}
+
+export function clearStoredNotesAfterMigration() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.localStorage.removeItem(NOTES_V2_STORAGE_KEY);
+    window.localStorage.removeItem(NOTES_STORAGE_KEY);
+  } catch (error) {
+    // 本地存储不可用时不影响已经上传到云端的笔记
+  }
+}

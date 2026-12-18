@@ -20,13 +20,8 @@ import {
 } from "../lib/interview-api";
 import { saveInterview } from "../lib/interview-history-api";
 import { plainToHtml } from "../lib/notes";
-import {
-  createBlankNote,
-  createNoteId,
-  loadNotesStore,
-  saveNotesStore,
-} from "../lib/memo-store";
-import { LEADERBOARD_STORAGE_KEY } from "../lib/storage-keys";
+import { createNoteId } from "../lib/memo-store";
+import { useCloudNotes } from "../hooks/useCloudNotes";
 
 const ReportStep = dynamic(() => import("../components/ReportStep"), {
   loading: () => <StepLoading />,
@@ -146,11 +141,23 @@ export default function Home() {
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState("");
 
-  // 全局笔记（含面试间“记心得”自动生成的笔记，跨面试保留）
-  const [notes, setNotes] = useState([]);
-  const [activeNoteId, setActiveNoteId] = useState(null);
-  const [notesReady, setNotesReady] = useState(false);
-  const [notesSaveError, setNotesSaveError] = useState("");
+  // 全局笔记（含面试间“记心得”自动生成的笔记，登录后跟随账号保存在云端）
+  const [notesReloadKey, setNotesReloadKey] = useState(0);
+  const {
+    notes,
+    activeNoteId,
+    ready: notesReady,
+    saving: notesSaving,
+    loadError: notesLoadError,
+    saveError: notesSaveError,
+    selectNote,
+    createNote,
+    updateNote,
+    deleteNote,
+    retrySave: retryNotesSave,
+    flushPendingSaves,
+    hasUnsavedChanges: hasUnsavedNotes,
+  } = useCloudNotes(nickname, notesReloadKey);
 
   // 页面刷新后向后端确认会话，保持真实登录状态
   useEffect(() => {
@@ -182,27 +189,6 @@ export default function Home() {
       active = false;
     };
   }, []);
-
-  // 挂载时读取结构化笔记；旧版单篇笔记会自动迁移为一条笔记
-  useEffect(() => {
-    const store = loadNotesStore();
-    setNotes(store.notes);
-    setActiveNoteId(store.activeId);
-    setNotesReady(true);
-  }, []);
-
-  // 笔记或当前选中项变化时写入 localStorage（首次读取完成后再写入）
-  useEffect(() => {
-    if (!notesReady) {
-      return;
-    }
-    const saved = saveNotesStore(notes, activeNoteId);
-    setNotesSaveError(
-      saved
-        ? ""
-        : "自动保存失败：浏览器本地存储空间不足或被禁用，请删除部分图片/笔记后再试。"
-    );
-  }, [notes, activeNoteId, notesReady]);
 
   function currentConfig() {
     return { difficulty, stressMode, brainTeaser, englishMode };
@@ -249,6 +235,13 @@ export default function Home() {
     setLogoutError("");
 
     try {
+      // 先等正在保存/待保存的笔记写入云端，避免退出后丢失最后的修改。
+      await flushPendingSaves();
+      if (hasUnsavedNotes()) {
+        setLogoutError("有笔记尚未保存到云端，请先点击笔记页的“重试保存”后再退出登录。");
+        setLoggingOut(false);
+        return;
+      }
       await requestJson("/api/auth/logout", {
         method: "POST",
         cache: "no-store",
@@ -459,27 +452,9 @@ export default function Home() {
         position,
         scoredMessages,
         resumeSnapshot?.text || "",
-        { endedAt }
+        { endedAt, brainTeaser }
       );
       setReport(result);
-
-      // 把本轮成绩写入本地排行榜（暂无数据库，先存 localStorage）
-      try {
-        const raw = window.localStorage.getItem(LEADERBOARD_STORAGE_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        list.push({
-          nickname,
-          position,
-          totalScore: result.totalScore,
-          date: new Date().toISOString(),
-        });
-        window.localStorage.setItem(
-          LEADERBOARD_STORAGE_KEY,
-          JSON.stringify(list)
-        );
-      } catch (error) {
-        // 忽略排行榜写入失败
-      }
 
       setReportTab(null);
       setMessages(scoredMessages);
@@ -509,7 +484,8 @@ export default function Home() {
         position,
         messages,
         resumeSnapshot?.text || "",
-        report
+        report,
+        { brainTeaser }
       );
       setImprovementPlan(data.plan);
 
@@ -619,22 +595,14 @@ export default function Home() {
     );
 
     if (existing) {
-      setNotes((prev) =>
-        prev.map((item) =>
-          item.id === existing.id
-            ? {
-                ...item,
-                question: note.question,
-                content: contentHtml,
-                updatedAt: now,
-              }
-            : item
-        )
-      );
+      updateNote(existing.id, {
+        question: note.question,
+        content: contentHtml,
+      });
       return;
     }
 
-    const newNote = {
+    createNote({
       id: createNoteId("note"),
       interviewId: note.interviewId,
       messageIndex: note.messageIndex,
@@ -644,10 +612,7 @@ export default function Home() {
       difficulty,
       createdAt: now,
       updatedAt: now,
-    };
-
-    setNotes((prev) => [newNote, ...prev]);
-    setActiveNoteId(newNote.id);
+    });
   }
 
   function handleSaveQuickNote(text) {
@@ -660,72 +625,34 @@ export default function Home() {
       return false;
     }
 
-    const now = Date.now();
-    const newNote = {
+    createNote({
       id: createNoteId("note"),
       interviewId,
       content: plainToHtml(content),
       position,
       difficulty,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    setNotes((prev) => [newNote, ...prev]);
-    setActiveNoteId(newNote.id);
+    });
     return true;
   }
 
   function handleSelectNote(id) {
-    setActiveNoteId(id);
+    selectNote(id);
   }
 
   function handleCreateNote() {
-    const newNote = createBlankNote();
-    setNotes((prev) => [newNote, ...prev]);
-    setActiveNoteId(newNote.id);
+    createNote();
   }
 
   function handleChangeNoteContent(id, html) {
-    setNotes((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              content: typeof html === "string" ? html : "",
-              updatedAt: Date.now(),
-            }
-          : item
-      )
-    );
+    updateNote(id, { content: typeof html === "string" ? html : "" });
   }
 
   function handleRenameNote(id, title) {
-    setNotes((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              title: typeof title === "string" ? title : "",
-            }
-          : item
-      )
-    );
+    updateNote(id, { title: typeof title === "string" ? title : "" });
   }
 
   function handleDeleteNote(id) {
-    const index = notes.findIndex((item) => item.id === id);
-    if (index < 0) {
-      return;
-    }
-
-    const remaining = notes.filter((item) => item.id !== id);
-    setNotes(remaining);
-
-    if (activeNoteId === id) {
-      const nextNote = remaining[Math.min(index, remaining.length - 1)] || null;
-      setActiveNoteId(nextNote ? nextNote.id : null);
-    }
+    deleteNote(id);
   }
 
   function getHeaderActive() {
@@ -926,6 +853,10 @@ export default function Home() {
         activeNoteId={activeNoteId}
         ready={notesReady}
         saveError={notesSaveError}
+        saving={notesSaving}
+        loadError={notesLoadError}
+        onRetryLoad={() => setNotesReloadKey((key) => key + 1)}
+        onRetrySave={retryNotesSave}
         onSelect={handleSelectNote}
         onCreate={handleCreateNote}
         onRenameNote={handleRenameNote}

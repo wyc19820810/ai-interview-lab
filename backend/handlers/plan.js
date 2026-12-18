@@ -37,6 +37,7 @@ export async function POST(request) {
     messages,
     resumeText,
     report,
+    brainTeaser,
   } = body || {};
   const normalizedPosition = normalizePosition(position);
 
@@ -77,6 +78,7 @@ export async function POST(request) {
     const knowledgeBaseContext = await getKnowledgeBasePromptContext({
       position: normalizedPosition,
       messages: history,
+      brainTeaser: brainTeaser === true,
     });
     knowledgeBaseReference = buildKnowledgeBasePrompt(knowledgeBaseContext, {
       mode: "plan",

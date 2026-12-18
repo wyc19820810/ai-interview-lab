@@ -15,7 +15,11 @@ export default function NotesStep({
   notes = [],
   activeNoteId,
   ready = true,
+  saving = false,
+  loadError = "",
   saveError = "",
+  onRetryLoad,
+  onRetrySave,
   onSelect,
   onCreate,
   onRenameNote,
@@ -49,7 +53,7 @@ export default function NotesStep({
               我的笔记
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
-              左侧是过往笔记，点击即可打开继续编辑；所有修改都会自动保存在当前浏览器。
+              左侧是过往笔记，点击即可打开继续编辑；所有修改都会自动保存到你的账号，可在不同设备上继续使用。
               支持文字颜色、背景高亮和插入图片；选中文字或列表序号后右键可设置格式。
               导出 PDF 时只包含当前打开的笔记。
             </p>
@@ -73,7 +77,24 @@ export default function NotesStep({
 
         {!ready ? (
           <div className="mt-7 rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500">
-            正在读取笔记…
+            {loadError ? (
+              <>
+                <p role="alert" className="text-red-600">
+                  读取云端笔记失败：{loadError}
+                </p>
+                {onRetryLoad ? (
+                  <button
+                    type="button"
+                    onClick={onRetryLoad}
+                    className="mt-4 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white transition hover:bg-gray-800"
+                  >
+                    重新加载
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              "正在读取云端笔记…"
+            )}
           </div>
         ) : (
           <div className="mt-7 grid gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -200,14 +221,28 @@ export default function NotesStep({
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      role={saveError ? "alert" : "status"}
-                      className={`text-xs ${
-                        saveError ? "text-red-600" : "text-gray-400"
-                      }`}
-                    >
-                      {saveError || "已自动保存到当前浏览器"}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        role={saveError ? "alert" : "status"}
+                        className={`text-xs ${
+                          saveError ? "text-red-600" : "text-gray-400"
+                        }`}
+                      >
+                        {saveError ||
+                          (saving
+                            ? "正在保存到云端…"
+                            : "已自动保存到云端")}
+                      </span>
+                      {saveError && onRetrySave ? (
+                        <button
+                          type="button"
+                          onClick={onRetrySave}
+                          className="rounded border border-red-200 px-2 py-1 text-xs text-red-600 transition hover:bg-red-50"
+                        >
+                          重试保存
+                        </button>
+                      ) : null}
+                    </div>
                     <span className="no-pdf text-xs text-gray-400">
                       导出 PDF 仅包含当前笔记及其标题
                     </span>

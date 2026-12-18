@@ -135,7 +135,8 @@ export default function ReportCenterStep({
         detail.position,
         detail.messages,
         detail.resumeText || "",
-        detail.report
+        detail.report,
+        { brainTeaser: detail.brainTeaser === true }
       );
       const plan = data.plan;
 

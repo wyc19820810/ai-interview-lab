@@ -105,6 +105,7 @@ export async function POST(request) {
     const knowledgeBaseContext = await getKnowledgeBasePromptContext({
       position: normalizedPosition,
       messages: history,
+      brainTeaser: hasBrainTeaser,
     });
     knowledgeBaseReference = buildKnowledgeBasePrompt(knowledgeBaseContext);
   } catch (error) {

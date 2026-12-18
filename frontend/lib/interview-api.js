@@ -33,7 +33,7 @@ export async function requestReport(
   resumeText = "",
   options = {}
 ) {
-  const { endedAt, excludeInterviewId } = options || {};
+  const { endedAt, excludeInterviewId, brainTeaser = false } = options || {};
 
   return requestJson("/api/report", {
     method: "POST",
@@ -41,6 +41,7 @@ export async function requestReport(
       position,
       messages,
       resumeText,
+      brainTeaser: brainTeaser === true,
       ...(endedAt ? { endedAt } : {}),
       ...(excludeInterviewId ? { excludeInterviewId } : {}),
     },
@@ -52,14 +53,18 @@ export async function requestPlan(
   position,
   messages,
   resumeText = "",
-  report = null
+  report = null,
+  options = {}
 ) {
+  const { brainTeaser = false } = options || {};
+
   return requestJson("/api/plan", {
     method: "POST",
     body: {
       position,
       messages,
       resumeText,
+      brainTeaser: brainTeaser === true,
       ...(report ? { report } : {}),
     },
     errorMessage: "生成提升方案失败，请稍后再试。",

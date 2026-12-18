@@ -13,7 +13,9 @@
     "test:history": "node --env-file-if-exists=.env.local backend/scripts/test-history.mjs",
     "test:favorites": "node --env-file-if-exists=.env.local backend/scripts/test-favorites.mjs",
     "test:question-bank": "node --env-file-if-exists=.env.local backend/scripts/test-question-bank.mjs",
-    "test:role-bank": "node --env-file-if-exists=.env.local backend/scripts/test-role-bank.mjs"
+    "test:role-bank": "node --env-file-if-exists=.env.local backend/scripts/test-role-bank.mjs",
+    "test:rag": "node --env-file-if-exists=.env.local backend/scripts/test-rag.mjs",
+    "test:cloud": "node --env-file-if-exists=.env.local backend/scripts/test-cloud.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
