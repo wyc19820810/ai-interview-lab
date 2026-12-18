@@ -6,7 +6,11 @@ import {
 import { attachQuestionBankAnswers } from "./question-bank";
 import { generateAnswerOutlines } from "./answer-outlines";
 import { extractQuestionText } from "../../shared/question-text";
-import { normalizeHistoryComparison } from "./interview-history";
+import {
+  getPreviousInterviewsForUser,
+  normalizeHistoryComparison,
+  resolveHistoryComparisonForPosition,
+} from "./interview-history";
 import {
   ensureReportAnalysis,
   parseStoredReportAnalysis,
@@ -203,6 +207,35 @@ export async function getInterviewDetail(
   );
 
   const detail = serializeInterviewDetail(sessions[0], messages);
+
+  let previousInterviews;
+
+  try {
+    previousInterviews = await getPreviousInterviewsForUser(userId, {
+      position: detail.position,
+      excludeInterviewId: detail.id,
+      endedAt: detail.endedAt,
+      executor,
+    });
+  } catch (error) {
+    console.error("读取同岗位历史面试失败：", error);
+  }
+
+  if (Array.isArray(previousInterviews)) {
+    const historyComparison = resolveHistoryComparisonForPosition({
+      comparison: detail.report.historyComparison,
+      previousInterviews,
+      position: detail.position,
+      scores: detail.report,
+      totalScore: detail.report.totalScore,
+    });
+
+    if (historyComparison) {
+      detail.report.historyComparison = historyComparison;
+    } else {
+      delete detail.report.historyComparison;
+    }
+  }
 
   detail.messages = detail.messages.map((message) =>
     message.role === "assistant"

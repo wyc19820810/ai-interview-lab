@@ -52,11 +52,8 @@ export async function requestPlan(
   position,
   messages,
   resumeText = "",
-  report = null,
-  options = {}
+  report = null
 ) {
-  const { endedAt, excludeInterviewId } = options || {};
-
   return requestJson("/api/plan", {
     method: "POST",
     body: {
@@ -64,8 +61,6 @@ export async function requestPlan(
       messages,
       resumeText,
       ...(report ? { report } : {}),
-      ...(endedAt ? { endedAt } : {}),
-      ...(excludeInterviewId ? { excludeInterviewId } : {}),
     },
     errorMessage: "生成提升方案失败，请稍后再试。",
   });

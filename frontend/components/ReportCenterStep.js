@@ -135,11 +135,7 @@ export default function ReportCenterStep({
         detail.position,
         detail.messages,
         detail.resumeText || "",
-        detail.report,
-        {
-          endedAt: detail.endedAt,
-          excludeInterviewId: detail.id,
-        }
+        detail.report
       );
       const plan = data.plan;
 

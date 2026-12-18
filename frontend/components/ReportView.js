@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import {
   PolarAngleAxis,
   PolarGrid,
@@ -12,7 +13,6 @@ import {
   getPositionEvaluation,
   SCORE_DIMENSIONS,
 } from "../../shared/interview-config";
-import HistoryComparison from "./HistoryComparison";
 import ReportEvaluation from "./ReportEvaluation";
 
 function InterviewRadar({ report }) {
@@ -40,6 +40,65 @@ function InterviewRadar({ report }) {
 }
 
 export default function ReportView({ report, position }) {
+  const chartRef = useRef(null);
+  const summaryRef = useRef(null);
+  const focusHeadingRef = useRef(null);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    const summary = summaryRef.current;
+    const focusHeading = focusHeadingRef.current;
+
+    if (!chart || !summary || !focusHeading) {
+      return undefined;
+    }
+
+    const updateChartPosition = () => {
+      chart.style.setProperty("--chart-shift", "0px");
+
+      if (window.innerWidth <= 800) {
+        return;
+      }
+
+      const chartRect = chart.getBoundingClientRect();
+      const summaryRect = summary.getBoundingClientRect();
+      const focusRect = focusHeading.getBoundingClientRect();
+      const desiredCenter = focusRect.top + focusRect.height / 2 - 36;
+      const currentCenter = chartRect.top + chartRect.height / 2;
+      const maxShift = Math.max(
+        0,
+        summaryRect.top +
+          summaryRect.height -
+          (chartRect.top + chartRect.height) -
+          8
+      );
+      const shift = Math.min(
+        Math.max(0, desiredCenter - currentCenter),
+        maxShift
+      );
+
+      chart.style.setProperty("--chart-shift", `${shift}px`);
+    };
+
+    updateChartPosition();
+
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateChartPosition)
+        : null;
+    observer?.observe(summary);
+    window.addEventListener("resize", updateChartPosition);
+
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(updateChartPosition).catch(() => {});
+    }
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateChartPosition);
+    };
+  }, [report, position]);
+
   if (!report) {
     return <p className="empty">暂无报告数据。</p>;
   }
@@ -48,11 +107,11 @@ export default function ReportView({ report, position }) {
 
   return (
     <div className="report-body">
-      <div className="report-chart">
+      <div className="report-chart" ref={chartRef}>
         <InterviewRadar report={report} />
       </div>
 
-      <div className="report-summary">
+      <div className="report-summary" ref={summaryRef}>
         <p className="total-score">
           <span>{report.totalScore}</span> / 100
         </p>
@@ -83,7 +142,7 @@ export default function ReportView({ report, position }) {
         </ul>
 
         <div className="evaluation-focus">
-          <h3>岗位评估重点</h3>
+          <h3 ref={focusHeadingRef}>岗位评估重点</h3>
           <p>{evaluation.focus}</p>
           <h3>岗位评分标准</h3>
           <ul className="evaluation-criteria">
@@ -98,8 +157,7 @@ export default function ReportView({ report, position }) {
 
       </div>
 
-      <ReportEvaluation report={report} />
-      <HistoryComparison report={report} />
+      <ReportEvaluation report={report} position={position} />
     </div>
   );
 }

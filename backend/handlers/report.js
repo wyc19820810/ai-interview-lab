@@ -100,6 +100,7 @@ export async function POST(request) {
     previousInterviews = await getPreviousInterviewsForUser(auth.user.id, {
       endedAt,
       excludeInterviewId,
+      position: normalizedPosition,
     });
   } catch (error) {
     console.error("读取历史面试失败：", error);
@@ -115,11 +116,11 @@ export async function POST(request) {
           "顶层 strengths/weaknesses 是本次面试本身的优点/不足概括；historyComparison.improvements/weaknesses 是相对历史面试的提升/不足，二者不要混用。",
           "请结合以上历史面试参考与本次面试做对比，并填写 historyComparison：summary 为本次相对历史面试的总体变化（1-2 句）；improvements 为本次相较历史面试的具体提升（1-3 条）；weaknesses 为本次相对历史面试仍存在的不足（1-3 条）。",
           "每条历史对比都必须引用历史面试或本次面试中真实存在的分数、反馈或回答作为依据；不要空泛，不要编造历史。历史面试表现不能当作本次面试表现，也不能改变本次五维评分。",
-          "如果历史面试与本次岗位不同，请说明不同岗位的权重差异，优先比较共同维度和具体评价，不要只凭总分下结论。",
+          "以上历史面试均与本次同岗位同方向，请只与这些同岗位历史面试对比，不要引用或推测其他岗位的面试。",
           'historyComparison 结构：{"summary": "字符串", "improvements": ["字符串"], "weaknesses": ["字符串"]}。',
         ]
       : [
-          "本次没有可用的历史面试参考，historyComparison 必须为 null，不要编造或推测历史面试。",
+          "本次没有可用的历史面试参考，historyComparison 必须为 null，不要编造或推测历史面试；feedback 中也不要编写任何与前三次面试的对比。",
         ];
 
   const history = normalizeInterviewMessages(messages);
@@ -155,7 +156,7 @@ export async function POST(request) {
     "打分维度共 5 个，每个维度都是 0-100 的整数：",
     scoreGuide,
     `totalScore 为综合得分，按 ${weightGuide} 计算，结果保留 1 位小数。`,
-    "feedback 为一段详细、具体、可执行的中文改进建议，结合候选人的真实回答，指出优点、不足和下一步提升方向。",
+    "feedback 为详细、具体、可执行的中文改进建议，结合候选人的真实回答，指出优点、不足和下一步提升方向。请输出 2-4 个自然段，段与段之间用空行分隔；对关键判断使用 **加粗**，对最需要记住的结论或下一步行动使用 __下划线__；可适当使用短列表，但不要整段加粗或堆砌格式。",
     "strengths 为 2-3 条本次面试优点概括，weaknesses 为 2-3 条本次面试不足概括；每条只写一句简短结论，必须基于本场真实回答，不要编造，也不要与 historyComparison 混用。",
     ...buildResumeReference(resume.text, "report"),
     ...knowledgeBaseReference,

@@ -509,11 +509,7 @@ export default function Home() {
         position,
         messages,
         resumeSnapshot?.text || "",
-        report,
-        {
-          endedAt: interviewEndedAt || null,
-          excludeInterviewId: historyRecordId || null,
-        }
+        report
       );
       setImprovementPlan(data.plan);
 

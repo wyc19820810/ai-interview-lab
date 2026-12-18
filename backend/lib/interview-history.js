@@ -1,5 +1,8 @@
 import { getPool } from "./db";
-import { SCORE_DIMENSIONS } from "../../shared/interview-config";
+import {
+  normalizePosition,
+  SCORE_DIMENSIONS,
+} from "../../shared/interview-config";
 
 const MAX_HISTORY_INTERVIEWS = 3;
 const MAX_HISTORY_FEEDBACK_LENGTH = 1200;
@@ -182,20 +185,25 @@ export async function getPreviousInterviewsForUser(userId, options = {}) {
   const executor = options.executor || getPool();
   const excludeInterviewId = toPositiveInteger(options.excludeInterviewId);
   let cutoff = toDate(options.endedAt);
+  let positionFilter = normalizePosition(options.position) || "";
 
   if (excludeInterviewId) {
     try {
       const [currentRows] = await executor.execute(
-        `SELECT ended_at
+        `SELECT ended_at, position
            FROM interview_sessions
           WHERE id = ? AND user_id = ?
           LIMIT 1`,
         [excludeInterviewId, normalizedUserId]
       );
       const currentEndedAt = toDate(currentRows[0]?.ended_at);
+      const currentPosition = normalizePosition(currentRows[0]?.position);
 
       if (currentEndedAt) {
         cutoff = currentEndedAt;
+      }
+      if (currentPosition) {
+        positionFilter = currentPosition;
       }
     } catch (error) {
       console.error("读取当前面试时间失败：", error);
@@ -208,6 +216,11 @@ export async function getPreviousInterviewsForUser(userId, options = {}) {
   if (excludeInterviewId) {
     conditions.push("id <> ?");
     params.push(excludeInterviewId);
+  }
+
+  if (positionFilter) {
+    conditions.push("position = ?");
+    params.push(positionFilter);
   }
 
   if (cutoff) {
@@ -251,11 +264,24 @@ export function buildInterviewHistoryReference(
     return [];
   }
 
+  const normalizedCurrentPosition = normalizePosition(currentPosition);
+  const matchingInterviews = normalizedCurrentPosition
+    ? previousInterviews.filter(
+        (item) =>
+          !item.position ||
+          normalizePosition(item.position) === normalizedCurrentPosition
+      )
+    : previousInterviews;
+
+  if (matchingInterviews.length === 0) {
+    return [];
+  }
+
   const lines = [
-    `历史面试参考（该用户本次面试之前的最近 ${previousInterviews.length} 次历史面试，最多 3 次，按结束时间从近到远，不包含本次；仅用于对比，不能当作本次面试表现或本次评分依据）：`,
+    `历史面试参考（该用户本次面试之前、${normalizedCurrentPosition || "同岗位"}的最近 ${matchingInterviews.length} 次历史面试，最多 3 次，按结束时间从近到远，不包含本次；仅用于对比，不能当作本次面试表现或本次评分依据）：`,
   ];
 
-  previousInterviews.forEach((item, index) => {
+  matchingInterviews.forEach((item, index) => {
     lines.push(
       `${index + 1}. 结束时间：${formatHistoryTime(item.endedAt)}；岗位：${item.position || "未记录"}；难度：${item.difficulty || "未记录"}；综合得分：${formatScore(item.totalScore)}/100`
     );
@@ -285,19 +311,8 @@ export function buildInterviewHistoryReference(
     }
   });
 
-  if (
-    currentPosition &&
-    previousInterviews.some(
-      (item) => item.position && item.position !== currentPosition
-    )
-  ) {
-    lines.push(
-      "注意：历史面试中存在与本次不同的岗位；不同岗位的评分权重可能不同，比较时应优先参考相同维度的得分和具体评价，不要只凭总分直接下结论。"
-    );
-  }
-
   lines.push(
-    "使用历史面试时，必须明确区分“本次面试”和“历史面试”，引用具体分数、反馈或本次回答作为依据，不得编造未提供的历史信息。"
+    "使用历史面试时，必须明确区分“本次面试”和“历史面试”，引用具体分数、反馈或本次回答作为依据，不得编造未提供的历史信息；不要与其他岗位的历史面试混用。"
   );
 
   return lines;
@@ -385,4 +400,83 @@ export function buildFallbackHistoryComparison(
   }
 
   return { summary, improvements, weaknesses };
+}
+
+const FOREIGN_HISTORY_TERMS = {
+  "Web前端工程师": /(?:Python|算法岗|算法工程师|算法方向|算法面试)/i,
+  "Python算法工程师": /(?:Web|前端岗|前端工程师|前端方向|前端面试)/i,
+};
+
+function historyTextMentionsForeignPosition(text, position) {
+  const normalizedPosition = normalizePosition(position);
+  const pattern = normalizedPosition
+    ? FOREIGN_HISTORY_TERMS[normalizedPosition]
+    : null;
+
+  return pattern ? pattern.test(String(text || "")) : false;
+}
+
+function cleanStoredHistoryAnalysis(comparison, position) {
+  if (!comparison) {
+    return null;
+  }
+
+  const summary =
+    typeof comparison.summary === "string" &&
+    !historyTextMentionsForeignPosition(comparison.summary, position)
+      ? comparison.summary.trim()
+      : "";
+  const improvements = Array.isArray(comparison.improvements)
+    ? comparison.improvements.filter(
+        (item) =>
+          typeof item === "string" &&
+          item.trim() &&
+          !historyTextMentionsForeignPosition(item, position)
+      )
+    : [];
+  const weaknesses = Array.isArray(comparison.weaknesses)
+    ? comparison.weaknesses.filter(
+        (item) =>
+          typeof item === "string" &&
+          item.trim() &&
+          !historyTextMentionsForeignPosition(item, position)
+      )
+    : [];
+
+  if (!summary && improvements.length === 0 && weaknesses.length === 0) {
+    return null;
+  }
+
+  return { summary, improvements, weaknesses };
+}
+
+export function resolveHistoryComparisonForPosition({
+  comparison,
+  previousInterviews,
+  position,
+  scores,
+  totalScore,
+}) {
+  if (!Array.isArray(previousInterviews) || previousInterviews.length === 0) {
+    return null;
+  }
+
+  const normalizedPosition = normalizePosition(position);
+  const stored = normalizeHistoryComparison(comparison);
+  const hasSamePositionMetadata =
+    Boolean(normalizedPosition) &&
+    Array.isArray(stored?.comparedInterviews) &&
+    stored.comparedInterviews.some(
+      (item) =>
+        item?.position &&
+        normalizePosition(item.position) === normalizedPosition
+    );
+  const cleaned = hasSamePositionMetadata
+    ? cleanStoredHistoryAnalysis(stored, normalizedPosition)
+    : null;
+  const analysis =
+    cleaned ||
+    buildFallbackHistoryComparison(previousInterviews, scores, totalScore);
+
+  return buildHistoryComparisonMetadata(analysis, previousInterviews);
 }

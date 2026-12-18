@@ -199,6 +199,8 @@ textarea:disabled {
 
 .report-chart {
   width: 100%;
+  position: relative;
+  top: var(--chart-shift, 0px);
 }
 
 .total-score {
@@ -368,6 +370,10 @@ textarea:disabled {
   line-height: 1.7;
 }
 
+.report-evaluation .history-comparison {
+  margin-top: 20px;
+}
+
 .report-evaluation-detail {
   max-width: 860px;
   margin: 20px auto 0;
@@ -378,6 +384,99 @@ textarea:disabled {
   color: #555555;
   font-size: 14px;
   text-align: center;
+}
+
+.report-feedback {
+  color: #333333;
+  font-size: 14px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.report-feedback-paragraph {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.report-feedback-paragraph + .report-feedback-paragraph {
+  margin-top: 12px;
+}
+
+.report-feedback-list {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  white-space: pre-line;
+}
+
+.report-feedback-list li + li {
+  margin-top: 6px;
+}
+
+.report-feedback-list li::marker {
+  color: #888888;
+}
+
+.report-feedback-strong {
+  color: #111111;
+  font-weight: 700;
+  font-size: 1.08em;
+}
+
+.report-feedback-underline {
+  font-weight: 600;
+  font-size: 1.04em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.report-feedback-emphasis {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #fff7cc;
+  color: #111111;
+  font-weight: 700;
+  font-size: 1.04em;
+}
+
+.report-feedback-inline-code {
+  padding: 1px 5px;
+  border: 1px solid #e5e5e5;
+  border-radius: 4px;
+  background: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.report-feedback-heading {
+  margin: 14px 0 6px;
+  color: #222222;
+  font-size: 13px;
+  white-space: pre-line;
+}
+
+.report-feedback-blockquote {
+  margin: 10px 0;
+  padding: 6px 12px;
+  border-left: 3px solid #d4d4d4;
+  color: #555555;
+  white-space: pre-line;
+}
+
+.report-feedback-code-block {
+  margin: 10px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: #f4f4f5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.report-feedback-divider {
+  margin: 14px 0;
+  border: 0;
+  border-top: 1px solid #e5e5e5;
 }
 
 .history-comparison {
@@ -477,12 +576,6 @@ textarea:disabled {
   line-height: 1.7;
 }
 
-.plan-basis-history {
-  margin: 8px 0 0;
-  color: #666666;
-  font-size: 12px;
-}
-
 @media (max-width: 800px) {
   .interview-page {
     padding: 20px;
@@ -503,6 +596,10 @@ textarea:disabled {
 
   .report-body {
     grid-template-columns: 1fr;
+  }
+
+  .report-chart {
+    top: 0 !important;
   }
 
   .history-comparison-head {

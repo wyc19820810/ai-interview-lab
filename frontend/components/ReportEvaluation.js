@@ -1,12 +1,15 @@
 "use client";
 
+import ReportFeedback from "./ReportFeedback";
+import HistoryComparison from "./HistoryComparison";
+
 function normalizeItems(value) {
   return Array.isArray(value)
     ? value.filter((item) => typeof item === "string" && item.trim())
     : [];
 }
 
-export default function ReportEvaluation({ report }) {
+export default function ReportEvaluation({ report, position }) {
   const strengths = normalizeItems(report?.strengths);
   const weaknesses = normalizeItems(report?.weaknesses);
   const feedback =
@@ -46,9 +49,11 @@ export default function ReportEvaluation({ report }) {
         </div>
       </div>
 
+      <HistoryComparison report={report} position={position} />
+
       <div className="report-evaluation-detail">
         <h4>具体评价</h4>
-        <p className="feedback">{feedback}</p>
+        <ReportFeedback feedback={feedback} />
       </div>
     </section>
   );

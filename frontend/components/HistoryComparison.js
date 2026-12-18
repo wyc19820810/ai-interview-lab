@@ -1,17 +1,37 @@
 "use client";
 
+import { normalizePosition } from "../../shared/interview-config";
 import { formatDateTime } from "../lib/format";
 
-export default function HistoryComparison({ report }) {
+export default function HistoryComparison({ report, position }) {
   const comparison = report?.historyComparison;
 
   if (!comparison || typeof comparison !== "object") {
     return null;
   }
 
-  const comparedInterviews = Array.isArray(comparison.comparedInterviews)
+  const rawComparedInterviews = Array.isArray(comparison.comparedInterviews)
     ? comparison.comparedInterviews
     : [];
+  const normalizedCurrentPosition = normalizePosition(position);
+  const comparedInterviews = normalizedCurrentPosition
+    ? rawComparedInterviews.filter(
+        (item) =>
+          item?.position &&
+          normalizePosition(item.position) === normalizedCurrentPosition
+      )
+    : rawComparedInterviews;
+  const comparedCount =
+    comparedInterviews.length > 0
+      ? comparedInterviews.length
+      : normalizedCurrentPosition
+        ? 0
+        : Number(comparison.comparedCount) || 0;
+
+  if (comparedCount <= 0) {
+    return null;
+  }
+
   const improvements = Array.isArray(comparison.improvements)
     ? comparison.improvements.filter(
         (item) => typeof item === "string" && item.trim()
@@ -24,22 +44,15 @@ export default function HistoryComparison({ report }) {
     : [];
   const summary =
     typeof comparison.summary === "string" ? comparison.summary.trim() : "";
-  const comparedCount =
-    Number(comparison.comparedCount) > 0
-      ? Number(comparison.comparedCount)
-      : comparedInterviews.length;
-
-  if (comparedCount <= 0) {
-    return null;
-  }
-
   return (
-    <section className="history-comparison" aria-label="历史面试对比">
+    <section className="history-comparison" aria-label="与过往面试对比">
       <div className="history-comparison-head">
         <div>
-          <p className="history-comparison-kicker">历史面试对比（不含本次）</p>
+          <p className="history-comparison-kicker">
+            同岗位历史面试对比（不含本次）
+          </p>
           <h3 className="history-comparison-title">
-            与最近 {comparedCount} 次历史面试对比
+            与过往面试对比（最近 {comparedCount} 次）
           </h3>
         </div>
 
