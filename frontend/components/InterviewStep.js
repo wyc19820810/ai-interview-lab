@@ -11,6 +11,8 @@ import FavoriteButton from "./FavoriteButton";
 import InterviewerAvatar from "./InterviewerAvatar";
 import { useFavorites } from "../hooks/useFavorites";
 
+const QUESTION_TYPING_INTERVAL_MS = 22;
+
 function formatTime(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
   const m = Math.floor(safe / 60).toString().padStart(2, "0");
@@ -52,6 +54,9 @@ export default function InterviewStep({
 }) {
   const dark = stressMode;
   const [voiceMode, setVoiceMode] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const speechLanguage = englishMode ? "en-US" : "zh-CN";
   const [lastSpeechTranscript, setLastSpeechTranscript] = useState("");
 
@@ -74,6 +79,10 @@ export default function InterviewStep({
   const [quickNoteDraft, setQuickNoteDraft] = useState("");
   const [quickNoteStatus, setQuickNoteStatus] = useState("");
   const quickNoteTextareaRef = useRef(null);
+  const [typedQuestionKey, setTypedQuestionKey] = useState("");
+  const [typedQuestionCount, setTypedQuestionCount] = useState(0);
+  const textTimerDeadlineRef = useRef(0);
+  const textTimerPausedAtRef = useRef(null);
 
   useEffect(() => {
     inputRef.current = input;
@@ -118,6 +127,9 @@ export default function InterviewStep({
   }, [loading]);
 
   const submitAnswer = useCallback((rawContent) => {
+    if (pausedRef.current) {
+      return;
+    }
     if (answerSubmitLockedRef.current) {
       return;
     }
@@ -145,6 +157,8 @@ export default function InterviewStep({
     cancelSpeak,
     startListening,
     stopListening,
+    pausePlayback,
+    resumePlayback,
     setStatus,
   } = useSpeech({
     onFinalResult: (text) => {
@@ -161,6 +175,7 @@ export default function InterviewStep({
         loading ||
         reportLoading ||
         pendingEnd ||
+        paused ||
         endedRef.current
       ) {
         return;
@@ -177,23 +192,33 @@ export default function InterviewStep({
   } = useFavorites();
 
   const lastMessage = messages[messages.length - 1];
+  const lastAssistantMessage =
+    lastMessage?.role === "assistant" ? lastMessage : null;
+  const lastAssistantKey = lastAssistantMessage
+    ? `${messages.length - 1}:${lastAssistantMessage.content}`
+    : "";
+  const lastAssistantChars = lastAssistantMessage
+    ? Array.from(String(lastAssistantMessage.content || ""))
+    : [];
   const waitingForAnswer =
     !loading &&
     !reportLoading &&
     !pendingEnd &&
     lastMessage?.role === "assistant";
+  const canPauseInterview =
+    !reportLoading && (paused || (!pendingEnd && messages.length > 0));
   const textTimerActive = !voiceMode && waitingForAnswer;
 
   // 全局倒计时：进入面试即开始，每秒递减
   useEffect(() => {
-    if (globalRemaining <= 0) {
+    if (paused || globalRemaining <= 0) {
       return;
     }
     const id = setInterval(() => {
       setGlobalRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [paused, globalRemaining]);
 
   // 总时长归零：标记待结束
   useEffect(() => {
@@ -205,10 +230,10 @@ export default function InterviewStep({
   // 题目答完：达到最大题数后，等当前这一轮结束再触发结束
   useEffect(() => {
     const answerCount = messages.filter((message) => message.role === "user").length;
-    if (answerCount >= MAX_ANSWERS && !pendingEnd && !loading) {
+    if (answerCount >= MAX_ANSWERS && !pendingEnd && !loading && !paused) {
       setPendingEnd(true);
     }
-  }, [messages, pendingEnd, loading]);
+  }, [messages, pendingEnd, loading, paused]);
 
   // 到点自动结束：若当前这一轮还在进行（用户正在回答 / AI 思考中），等它完成后立刻结束
   useEffect(() => {
@@ -224,6 +249,7 @@ export default function InterviewStep({
 
     if (
       !pendingEnd ||
+      paused ||
       loading ||
       listening ||
       speaking ||
@@ -239,6 +265,7 @@ export default function InterviewStep({
     onEnd();
   }, [
     pendingEnd,
+    paused,
     loading,
     listening,
     speaking,
@@ -250,26 +277,63 @@ export default function InterviewStep({
     cancelSpeak,
   ]);
 
-  // 文字面试每题倒计时：题目就绪后开始，到点自动提交当前输入或超时兜底
+  // 文字面试每题倒计时：题目就绪后开始，暂停时冻结，到点自动提交当前输入或超时兜底
   useEffect(() => {
     if (!textTimerActive) {
       setTextAnswerRemaining(null);
       textTimerFiredRef.current = false;
+      textTimerDeadlineRef.current = 0;
+      textTimerPausedAtRef.current = null;
       return undefined;
     }
 
     const totalSeconds = Math.max(0, Math.round(Number(textAnswerLimit) || 0));
     if (!totalSeconds) {
       setTextAnswerRemaining(null);
+      textTimerDeadlineRef.current = 0;
+      textTimerPausedAtRef.current = null;
       return undefined;
     }
 
-    const deadline = Date.now() + totalSeconds * 1000;
+    textTimerDeadlineRef.current = Date.now() + totalSeconds * 1000;
+    textTimerPausedAtRef.current = pausedRef.current ? Date.now() : null;
     textTimerFiredRef.current = false;
     setTextAnswerRemaining(totalSeconds);
+    return undefined;
+  }, [textTimerActive, textAnswerLimit]);
+
+  // 暂停会冻结文字面试的单题倒计时，恢复时把暂停时长补回截止时间
+  useEffect(() => {
+    if (!textTimerActive) {
+      textTimerPausedAtRef.current = null;
+      return undefined;
+    }
+
+    if (paused) {
+      if (textTimerPausedAtRef.current === null) {
+        textTimerPausedAtRef.current = Date.now();
+      }
+      return undefined;
+    }
+
+    if (textTimerPausedAtRef.current !== null) {
+      textTimerDeadlineRef.current +=
+        Date.now() - textTimerPausedAtRef.current;
+      textTimerPausedAtRef.current = null;
+    }
+
+    if (!textTimerDeadlineRef.current) {
+      return undefined;
+    }
 
     const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      if (pausedRef.current) {
+        return;
+      }
+      const remaining = Math.max(
+        0,
+        Math.ceil((textTimerDeadlineRef.current - Date.now()) / 1000)
+      );
       setTextAnswerRemaining(remaining);
 
       if (remaining <= 0 && !textTimerFiredRef.current) {
@@ -284,22 +348,96 @@ export default function InterviewStep({
     }, 250);
 
     return () => clearInterval(interval);
+  }, [textTimerActive, paused, englishMode, submitAnswer]);
+
+  // 文字面试的最新问题以逐字显示的形式出现，暂停后从当前进度继续。
+  useEffect(() => {
+    if (voiceMode || !lastAssistantMessage) {
+      setTypedQuestionKey("");
+      setTypedQuestionCount(0);
+      return;
+    }
+
+    setTypedQuestionKey(lastAssistantKey);
+    setTypedQuestionCount(0);
+  }, [lastAssistantKey, voiceMode]);
+
+  useEffect(() => {
+    if (voiceMode || paused || !lastAssistantMessage) {
+      return undefined;
+    }
+    if (typedQuestionKey !== lastAssistantKey) {
+      return undefined;
+    }
+    if (typedQuestionCount >= lastAssistantChars.length) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setTypedQuestionCount((prev) =>
+        Math.min(prev + 1, lastAssistantChars.length)
+      );
+    }, QUESTION_TYPING_INTERVAL_MS);
+
+    return () => window.clearTimeout(timer);
   }, [
-    textTimerActive,
-    textAnswerLimit,
-    englishMode,
-    submitAnswer,
+    voiceMode,
+    paused,
+    lastAssistantMessage,
+    lastAssistantKey,
+    lastAssistantChars.length,
+    typedQuestionKey,
+    typedQuestionCount,
   ]);
+
+  // 逐字显示时让最新问题持续保持在消息区可见位置
+  useEffect(() => {
+    if (!lastAssistantKey || voiceMode || typedQuestionKey !== lastAssistantKey) {
+      return;
+    }
+    const container = messagesRef.current;
+    if (!container) {
+      return;
+    }
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: "auto",
+    });
+  }, [lastAssistantKey, typedQuestionCount, typedQuestionKey, voiceMode]);
+
+  // 语音模式的暂停/继续：朗读由 speechSynthesis 原生暂停，识别进度由 useSpeech 保存。
+  useEffect(() => {
+    if (!voiceMode) {
+      return;
+    }
+
+    if (paused) {
+      pausePlayback();
+    } else {
+      resumePlayback();
+    }
+  }, [paused, voiceMode, pausePlayback, resumePlayback]);
+
+  useEffect(
+    () => () => {
+      stopListening();
+      cancelSpeak();
+    },
+    [stopListening, cancelSpeak]
+  );
 
   // 语音模式：AI 的最新回复自动朗读；切换到语音模式时也朗读当前最后一句
   useEffect(() => {
-    if (!voiceMode) {
+    if (!voiceMode || paused) {
       return;
     }
 
     const last = messages[messages.length - 1];
 
     if (last && last.role === "assistant") {
+      if (spokenContentRef.current === last.content) {
+        return;
+      }
       spokenContentRef.current = last.content;
       speak(last.content);
     } else if (loading) {
@@ -307,12 +445,9 @@ export default function InterviewStep({
     } else if (!listening) {
       setStatus("请开始回答");
     }
-
-    return () => {
-      cancelSpeak();
-    };
+    // 不在此处 cleanup 中取消朗读：暂停时应保持当前语音，恢复时继续同一句。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, voiceMode, loading]);
+  }, [messages, voiceMode, loading, paused]);
 
   const badgeBase = "rounded-full px-3 py-1 text-xs font-medium";
   const displayedSpeech = (interimText || lastSpeechTranscript || "").trim();
@@ -376,6 +511,52 @@ export default function InterviewStep({
     excludedQuestionRef.current = excludeLastQuestion ? last.content : null;
     endedRef.current = true;
     onEnd(excludeLastQuestion ? { excludeLastQuestion: true } : undefined);
+  }
+
+  function handleTogglePause() {
+    if (!canPauseInterview) {
+      return;
+    }
+    setPaused((value) => !value);
+  }
+
+  function renderPauseButton(placement) {
+    return (
+      <div
+        className={`interview-pause-anchor interview-pause-anchor-${placement}`}
+      >
+        <button
+          type="button"
+          className={`interview-pause-button ${paused ? "is-paused" : ""}`}
+          onClick={handleTogglePause}
+          disabled={!canPauseInterview}
+          aria-label={paused ? "继续面试" : "暂停面试"}
+          aria-pressed={paused}
+          title={paused ? "继续面试" : "暂停面试"}
+        >
+          {paused ? (
+            <svg
+              className="interview-pause-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M8 5.2v13.6L19 12 8 5.2Z" />
+            </svg>
+          ) : (
+            <svg
+              className="interview-pause-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="6" y="5" width="4" height="14" rx="1.2" />
+              <rect x="14" y="5" width="4" height="14" rx="1.2" />
+            </svg>
+          )}
+        </button>
+      </div>
+    );
   }
 
   function closeQuickNotePanel() {
@@ -583,7 +764,10 @@ export default function InterviewStep({
               type="button"
               role="tab"
               aria-selected={voiceMode}
-              onClick={() => setVoiceMode(true)}
+              onClick={() => {
+                spokenContentRef.current = "";
+                setVoiceMode(true);
+              }}
               className={`rounded-full ${toggleBtn(voiceMode)}`}
             >
               仿真模式（语音）
@@ -629,6 +813,7 @@ export default function InterviewStep({
         <>
           <section className="voice-panel" aria-label="语音面试">
             <InterviewerAvatar stressMode={stressMode} size="lg" />
+            {renderPauseButton("voice")}
 
             {!supported && (
               <p className="voice-warning">
@@ -637,7 +822,9 @@ export default function InterviewStep({
             )}
 
             <p className="voice-status">
-              {loading
+              {paused
+                ? "面试已暂停，点击继续按钮恢复"
+                : loading
                 ? "面试官正在思考..."
                 : status || (listening ? "正在聆听你的回答..." : "请开始回答")}
             </p>
@@ -705,6 +892,15 @@ export default function InterviewStep({
 
             {messages.map((message, index) => {
               const isAssistant = message.role === "assistant";
+              const isLatestAssistant =
+                isAssistant && index === messages.length - 1;
+              const isTypingLatestQuestion =
+                !voiceMode && isLatestAssistant;
+              const displayedContent = isTypingLatestQuestion
+                ? lastAssistantKey === typedQuestionKey
+                  ? lastAssistantChars.slice(0, typedQuestionCount).join("")
+                  : ""
+                : message.content;
               const existingNote = notes.find(
                 (note) =>
                   note.interviewId === interviewId &&
@@ -747,7 +943,7 @@ export default function InterviewStep({
                       </div>
                     )}
                   </div>
-                  <p>{message.content}</p>
+                  <p>{displayedContent}</p>
                 </div>
               );
             })}
@@ -762,6 +958,7 @@ export default function InterviewStep({
 
             <aside className="side-panel">
               <InterviewerAvatar stressMode={stressMode} size="sm" />
+              {renderPauseButton("text")}
               <div className="quick-note-anchor quick-note-anchor-text">
                 {renderQuickNoteTrigger("text")}
                 {renderQuickNotePanel("text")}
@@ -798,7 +995,7 @@ export default function InterviewStep({
             <button
               className="send-button"
               onClick={() => submitAnswer(input)}
-              disabled={loading || reportLoading || !input.trim()}
+              disabled={loading || reportLoading || !input.trim() || paused}
             >
               {loading ? "AI 思考中..." : "发送回答"}
             </button>

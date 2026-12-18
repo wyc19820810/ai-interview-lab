@@ -38,6 +38,8 @@ export function useSpeech({
   const restartTimerRef = useRef(null);
   const answerDeadlineRef = useRef(0);
   const answerActiveRef = useRef(false);
+  const answerPausedAtRef = useRef(null);
+  const enginePausedRef = useRef(false);
   // 已提交给父组件的文本（跨一次识别实例）
   const committedTranscriptRef = useRef("");
   // 当前识别实例的 final（含 committed）与 interim
@@ -106,6 +108,7 @@ export function useSpeech({
    */
   const submitTranscript = useCallback(
     (fallback) => {
+      if (enginePausedRef.current) return;
       if (submittedRef.current) return;
       submittedRef.current = true;
       answerActiveRef.current = false;
@@ -127,6 +130,7 @@ export function useSpeech({
    * 静音 3 秒：有识别文字则提交并停止；没说话则继续保持监听。
    */
   const handleSilenceEnd = useCallback(() => {
+    if (enginePausedRef.current) return;
     clearSilenceTimer();
     const text = getAccumulatedText();
     if (text) {
@@ -161,6 +165,7 @@ export function useSpeech({
    */
   const handleTimeout = useCallback(() => {
     clearAnswerTimer();
+    if (enginePausedRef.current) return;
     if (submittedRef.current) return;
     setAnswerRemaining(0);
     setStatus("回答时间到，已自动提交");
@@ -171,6 +176,26 @@ export function useSpeech({
     );
     stopRecognition();
   }, [clearAnswerTimer, submitTranscript, stopRecognition]);
+
+  const startAnswerCountdown = useCallback(() => {
+    clearAnswerTimer();
+    if (!answerDeadlineRef.current) {
+      return;
+    }
+    answerTimerRef.current = setInterval(() => {
+      if (enginePausedRef.current) {
+        return;
+      }
+      const remaining = Math.max(
+        0,
+        Math.ceil((answerDeadlineRef.current - Date.now()) / 1000)
+      );
+      setAnswerRemaining(remaining);
+      if (remaining <= 0) {
+        handleTimeout();
+      }
+    }, 250);
+  }, [clearAnswerTimer, handleTimeout]);
 
   // 预加载当前语言语音（部分浏览器需要等 voiceschanged）
   const pickVoice = useCallback(() => {
@@ -255,6 +280,7 @@ export function useSpeech({
     const recognition = recognitionRef.current;
     if (
       !recognition ||
+      enginePausedRef.current ||
       !answerActiveRef.current ||
       submittedRef.current ||
       manuallyStoppedRef.current
@@ -271,6 +297,9 @@ export function useSpeech({
   beginRecognitionRef.current = beginRecognition;
 
   const startListening = useCallback(() => {
+    if (enginePausedRef.current) {
+      return;
+    }
     const recognition = recognitionRef.current;
     if (!recognition) {
       setStatus("当前浏览器不支持语音识别，请使用 Chrome 或 Edge。");
@@ -282,6 +311,7 @@ export function useSpeech({
     clearSilenceTimer();
     clearRestartTimer();
     answerActiveRef.current = true;
+    answerPausedAtRef.current = null;
     committedTranscriptRef.current = "";
     finalTranscriptRef.current = "";
     interimTranscriptRef.current = "";
@@ -295,16 +325,7 @@ export function useSpeech({
     if (limit && limit > 0) {
       answerDeadlineRef.current = Date.now() + limit * 1000;
       setAnswerRemaining(limit);
-      answerTimerRef.current = setInterval(() => {
-        const remaining = Math.max(
-          0,
-          Math.ceil((answerDeadlineRef.current - Date.now()) / 1000)
-        );
-        setAnswerRemaining(remaining);
-        if (remaining <= 0) {
-          handleTimeout();
-        }
-      }, 250);
+      startAnswerCountdown();
     } else {
       answerDeadlineRef.current = 0;
       setAnswerRemaining(null);
@@ -317,10 +338,12 @@ export function useSpeech({
     clearAnswerTimer,
     clearRestartTimer,
     clearSilenceTimer,
-    handleTimeout,
+    startAnswerCountdown,
   ]);
 
   const stopListening = useCallback(() => {
+    enginePausedRef.current = false;
+    answerPausedAtRef.current = null;
     manuallyStoppedRef.current = true;
     answerActiveRef.current = false;
     clearAnswerTimer();
@@ -336,6 +359,64 @@ export function useSpeech({
     clearSilenceTimer,
     stopRecognition,
   ]);
+
+  const pausePlayback = useCallback(() => {
+    enginePausedRef.current = true;
+
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      const synth = window.speechSynthesis;
+      if (synth.speaking && !synth.paused) {
+        try {
+          synth.pause();
+        } catch (error) {
+          // 某些浏览器不支持暂停，忽略并保持其他状态
+        }
+      }
+    }
+
+    if (answerActiveRef.current && answerPausedAtRef.current === null) {
+      answerPausedAtRef.current = Date.now();
+      clearAnswerTimer();
+      clearSilenceTimer();
+      clearRestartTimer();
+      setListening(false);
+      stopRecognition();
+    }
+  }, [clearAnswerTimer, clearRestartTimer, clearSilenceTimer, stopRecognition]);
+
+  const resumePlayback = useCallback(() => {
+    enginePausedRef.current = false;
+
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      const synth = window.speechSynthesis;
+      if (synth.paused) {
+        try {
+          synth.resume();
+        } catch (error) {
+          // 忽略不支持的暂停恢复
+        }
+      }
+    }
+
+    if (answerActiveRef.current && answerPausedAtRef.current !== null) {
+      const pausedFor = Date.now() - answerPausedAtRef.current;
+      answerPausedAtRef.current = null;
+      if (answerDeadlineRef.current > 0) {
+        answerDeadlineRef.current += pausedFor;
+      }
+      setAnswerRemaining((prev) =>
+        prev === null
+          ? prev
+          : Math.max(
+              0,
+              Math.ceil((answerDeadlineRef.current - Date.now()) / 1000)
+            )
+      );
+      startAnswerCountdown();
+      beginRecognition();
+      setStatus("正在聆听你的回答...");
+    }
+  }, [beginRecognition, setStatus, startAnswerCountdown]);
 
   // 初始化语音识别实例（仅客户端）
   useEffect(() => {
@@ -363,12 +444,22 @@ export function useSpeech({
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
+      if (enginePausedRef.current) {
+        setListening(false);
+        try {
+          recognition.stop();
+        } catch (error) {
+          // 忽略停止异常
+        }
+        return;
+      }
       setListening(true);
       setStatus("正在聆听你的回答...");
       resetSilenceTimerRef.current();
     };
 
     recognition.onresult = (event) => {
+      if (enginePausedRef.current) return;
       resetSilenceTimerRef.current();
       let finalText = "";
       let interim = "";
@@ -417,17 +508,24 @@ export function useSpeech({
       clearRestartTimerRef.current();
       setListening(false);
 
+      if (answerActiveRef.current) {
+        const accumulated = getAccumulatedTextRef.current();
+        committedTranscriptRef.current = accumulated;
+        finalTranscriptRef.current = accumulated;
+        interimTranscriptRef.current = "";
+        setInterimText(accumulated);
+      }
+
+      if (enginePausedRef.current) {
+        return;
+      }
+
       // 非主动停止、未提交、仍处于答题中 → 保留已识别文本并自动重连
       if (
         !manuallyStoppedRef.current &&
         !submittedRef.current &&
         answerActiveRef.current
       ) {
-        const accumulated = getAccumulatedTextRef.current();
-        committedTranscriptRef.current = accumulated;
-        finalTranscriptRef.current = accumulated;
-        interimTranscriptRef.current = "";
-        setInterimText(accumulated);
         // 注意：这里不清答题倒计时、不重置答题截止时间
         restartTimerRef.current = setTimeout(() => {
           restartTimerRef.current = null;
@@ -492,6 +590,8 @@ export function useSpeech({
     cancelSpeak,
     startListening,
     stopListening,
+    pausePlayback,
+    resumePlayback,
     setStatus,
   };
 }

@@ -1626,6 +1626,102 @@ textarea:disabled {
   transform: translateY(-50%);
 }
 
+/* 面试暂停 / 继续 */
+.interview-pause-anchor {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+}
+
+.interview-pause-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 46px;
+  padding: 0;
+  color: #ffffff;
+  background: #0a0a0a;
+  border: 1px solid #0a0a0a;
+  border-radius: 14px;
+  box-shadow:
+    0 5px 0 rgba(0, 0, 0, 0.16),
+    0 13px 22px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.interview-pause-button::after {
+  position: absolute;
+  right: 8px;
+  bottom: -13px;
+  left: 8px;
+  height: 10px;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.16),
+    rgba(0, 0, 0, 0)
+  );
+  border-radius: 999px;
+  filter: blur(2px);
+  z-index: -1;
+}
+
+.interview-pause-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 rgba(0, 0, 0, 0.14),
+    0 16px 26px rgba(0, 0, 0, 0.22);
+}
+
+.interview-pause-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.18),
+    0 6px 12px rgba(0, 0, 0, 0.18);
+}
+
+.interview-pause-button:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 4px;
+}
+
+.interview-pause-button:disabled {
+  color: #9ca3af;
+  background: #e5e7eb;
+  border-color: #e5e7eb;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.06);
+  cursor: not-allowed;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.interview-pause-button:disabled::after {
+  opacity: 0.35;
+}
+
+.interview-pause-button.is-paused {
+  background: #0a0a0a;
+  border-color: #0a0a0a;
+  color: #ffffff;
+  opacity: 1;
+  filter: none;
+}
+
+.interview-pause-icon {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+}
+
 .quick-note-trigger {
   display: inline-flex;
   align-items: center;
@@ -2022,6 +2118,24 @@ textarea:disabled {
 
 .interview-dark .avatar-sm .avatar-head {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.interview-dark .interview-pause-button:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 5px 0 rgba(0, 0, 0, 0.38),
+    0 13px 24px rgba(0, 0, 0, 0.5);
+}
+
+.interview-dark .interview-pause-button:disabled {
+  color: #71717a;
+  background: #27272a;
+  border-color: #3f3f46;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.interview-dark .interview-pause-button:focus-visible {
+  outline-color: #fafafa;
 }
 
 .interview-dark .voice-wave span {
