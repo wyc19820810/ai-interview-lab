@@ -17,6 +17,63 @@ import {
   getPositionTabs,
 } from "../lib/position-groups";
 
+function StandardAnswer({
+  answer,
+  scoring,
+  answerBankLabel,
+  answerCategory,
+  answerDifficulty,
+}) {
+  const [open, setOpen] = useState(false);
+  const hasAnswer = Boolean(answer);
+  const source = [answerBankLabel, answerCategory, answerDifficulty]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="mt-3 border-t border-gray-200 pt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="no-pdf inline-flex items-center gap-1 text-xs font-medium text-gray-500 transition hover:text-gray-800"
+      >
+        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+        {open ? "收起" : "展开"}标准答案
+      </button>
+      {open ? (
+        <div className="mt-2 rounded-lg bg-white px-3 py-2">
+          {hasAnswer ? (
+            <>
+              <p className="text-xs font-semibold text-gray-500">标准答案</p>
+              <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
+                {answer}
+              </pre>
+              {scoring ? (
+                <>
+                  <p className="mt-3 text-xs font-semibold text-gray-500">
+                    评分标准
+                  </p>
+                  <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
+                    {scoring}
+                  </pre>
+                </>
+              ) : null}
+              {source ? (
+                <p className="mt-3 text-xs text-gray-400">{source}</p>
+              ) : null}
+            </>
+          ) : (
+            <p className="text-xs text-gray-500">
+              题库中暂未匹配到标准答案。
+            </p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function HistoryStep() {
   const [records, setRecords] = useState([]);
   const [listLoading, setListLoading] = useState(true);
@@ -293,7 +350,7 @@ export default function HistoryStep() {
 
                         return (
                           <div
-                            key={`${message.role}-${index}`}
+                            key={`${detail.id}-${message.role}-${index}`}
                             className={`rounded-xl border px-4 py-3 ${
                               isAssistant
                                 ? "border-gray-200 bg-gray-50"
@@ -321,6 +378,15 @@ export default function HistoryStep() {
                             <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-gray-700">
                               {message.content}
                             </pre>
+                            {isAssistant ? (
+                              <StandardAnswer
+                                answer={message.answer}
+                                scoring={message.scoring}
+                                answerBankLabel={message.answerBankLabel}
+                                answerCategory={message.answerCategory}
+                                answerDifficulty={message.answerDifficulty}
+                              />
+                            ) : null}
                           </div>
                         );
                       })

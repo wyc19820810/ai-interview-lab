@@ -242,6 +242,66 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
     editor.setSelection(range.index, range.length, "user");
   }, []);
 
+  const handleToolbarFormat = useCallback((format, value) => {
+    const editor = quillRef.current?.getEditor?.();
+
+    if (!editor) {
+      return;
+    }
+
+    const range = editor.getSelection() || selectionRef.current;
+
+    if (!range) {
+      return;
+    }
+
+    if (!editor.getSelection()) {
+      editor.setSelection(range.index, range.length, "silent");
+    }
+
+    if (format === "clean") {
+      if (range.length === 0) {
+        const formats = editor.getFormat(range.index, 0);
+
+        Object.keys(formats).forEach((name) => {
+          editor.format(name, false, "user");
+        });
+      } else {
+        editor.removeFormat(range.index, range.length, "user");
+      }
+
+      editor.formatLine(
+        range.index,
+        range.length,
+        "list-start",
+        false,
+        "user"
+      );
+    } else {
+      editor.format(format, value, "user");
+    }
+
+    syncListStartStyles(editor.root);
+    editor.setSelection(range.index, range.length, "user");
+  }, []);
+
+  const toolbarHandlers = useMemo(() => {
+    const formatHandler = (format) => (value) =>
+      handleToolbarFormat(format, value);
+
+    return {
+      header: formatHandler("header"),
+      size: formatHandler("size"),
+      bold: formatHandler("bold"),
+      italic: formatHandler("italic"),
+      underline: formatHandler("underline"),
+      strike: formatHandler("strike"),
+      color: formatHandler("color"),
+      background: formatHandler("background"),
+      clean: formatHandler("clean"),
+    };
+  }, [handleToolbarFormat]);
+
   const modules = useMemo(
     () => ({
       toolbar: {
@@ -249,10 +309,11 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
         handlers: {
           image: openImagePicker,
           list: handleToolbarList,
+          ...toolbarHandlers,
         },
       },
     }),
-    [handleToolbarList, openImagePicker, toolbarId]
+    [handleToolbarList, openImagePicker, toolbarHandlers, toolbarId]
   );
 
   const closeContextMenu = useCallback(() => {

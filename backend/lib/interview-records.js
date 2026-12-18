@@ -3,6 +3,7 @@ import {
   SCORE_DIMENSIONS,
   calculateTotalScore,
 } from "../../shared/interview-config";
+import { attachQuestionBankAnswers } from "./question-bank";
 
 export const MAX_FEEDBACK_LENGTH = 20000;
 export const MAX_IMPROVEMENT_PLAN_LENGTH = 50000;
@@ -162,5 +163,56 @@ export async function getInterviewDetail(
     [interviewId]
   );
 
-  return serializeInterviewDetail(sessions[0], messages);
+  const detail = serializeInterviewDetail(sessions[0], messages);
+
+  try {
+    const assistantMessages = detail.messages
+      .map((message, index) =>
+        message.role === "assistant"
+          ? {
+              id: index,
+              question: message.content,
+              position: detail.position,
+            }
+          : null
+      )
+      .filter(Boolean);
+
+    if (assistantMessages.length > 0) {
+      const answers = await attachQuestionBankAnswers(
+        assistantMessages,
+        executor
+      );
+      const answersByIndex = new Map(
+        answers.map((item) => [item.id, item])
+      );
+
+      detail.messages = detail.messages.map((message, index) => {
+        if (message.role !== "assistant") {
+          return message;
+        }
+
+        const answer = answersByIndex.get(index);
+
+        if (!answer) {
+          return message;
+        }
+
+        return {
+          ...message,
+          answer: answer.answer || null,
+          scoring: answer.scoring || null,
+          matchedQuestion: answer.matchedQuestion || null,
+          answerBank: answer.answerBank || null,
+          answerBankLabel: answer.answerBankLabel || "",
+          answerCategory: answer.answerCategory || "",
+          answerDifficulty: answer.answerDifficulty || "",
+        };
+      });
+    }
+  } catch (error) {
+    console.error("读取面试记录标准答案失败：", error);
+  }
+
+  return detail;
 }
