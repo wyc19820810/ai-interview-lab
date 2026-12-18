@@ -74,6 +74,7 @@ export default function InterviewStep({
   const textTimerFiredRef = useRef(false);
   const excludedQuestionRef = useRef(null);
   const messagesRef = useRef(null);
+  const voiceTranscriptRef = useRef(null);
   const [textAnswerRemaining, setTextAnswerRemaining] = useState(null);
   const [quickNoteOpen, setQuickNoteOpen] = useState(false);
   const [quickNoteDraft, setQuickNoteDraft] = useState("");
@@ -157,6 +158,7 @@ export default function InterviewStep({
     cancelSpeak,
     startListening,
     stopListening,
+    finishAnswer,
     pausePlayback,
     resumePlayback,
     setStatus,
@@ -451,6 +453,24 @@ export default function InterviewStep({
 
   const badgeBase = "rounded-full px-3 py-1 text-xs font-medium";
   const displayedSpeech = (interimText || lastSpeechTranscript || "").trim();
+  const canFinishAnswer = Boolean(
+    voiceMode &&
+      interimText.trim() &&
+      listening &&
+      !speaking &&
+      !paused &&
+      waitingForAnswer
+  );
+
+  // 语音识别持续追加文字时，让最新识别内容始终处于可见区域底部。
+  useEffect(() => {
+    const container = voiceTranscriptRef.current;
+    if (!voiceMode || !container) {
+      return;
+    }
+    container.scrollTop = container.scrollHeight;
+  }, [voiceMode, interimText, lastSpeechTranscript]);
+
   const answerTimerTotal = voiceMode
     ? Math.max(0, Math.round(Number(voiceLimit) || 0))
     : Math.max(0, Math.round(Number(textAnswerLimit) || 0));
@@ -858,14 +878,28 @@ export default function InterviewStep({
                 <span className="voice-transcript-live">正在识别…</span>
               )}
             </div>
-            <p
-              className={`voice-transcript-text ${
-                displayedSpeech ? "" : "voice-transcript-placeholder"
-              }`}
-              aria-live="polite"
+            <div
+              ref={voiceTranscriptRef}
+              className="voice-transcript-viewport"
             >
-              {displayedSpeech || "您说出的话会显示在这里"}
-            </p>
+              <p
+                className={`voice-transcript-text ${
+                  displayedSpeech ? "" : "voice-transcript-placeholder"
+                }`}
+                aria-live="polite"
+              >
+                {displayedSpeech || "您说出的话会显示在这里"}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="voice-finish-button"
+              onClick={finishAnswer}
+              disabled={!canFinishAnswer}
+              title="结束本次回答，立即交给 AI 考官评判"
+            >
+              结束回答
+            </button>
           </section>
         </>
       ) : (

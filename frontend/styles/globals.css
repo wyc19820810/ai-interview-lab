@@ -717,9 +717,12 @@ textarea:disabled {
 }
 
 .voice-transcript {
+  position: relative;
   flex-shrink: 0;
   width: 100%;
-  padding: 16px 20px;
+  /* 底部留白供按钮上半部分嵌入，外边距容纳按钮伸出边框的下半部分。 */
+  padding: 16px 20px 48px;
+  margin-bottom: 22px;
   background: #f7f7f7;
   border: 1px solid #e3e3e3;
   border-radius: 12px;
@@ -740,9 +743,21 @@ textarea:disabled {
   font-weight: 500;
 }
 
+.voice-transcript-viewport {
+  /* 约 8 行正文高度，长回答只在区域内滚动，不撑高面试页面。 */
+  max-height: 218px;
+  margin-top: 8px;
+  padding-right: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #c7c7c7 transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
 .voice-transcript-text {
   min-height: 1.7em;
-  margin: 8px 0 0;
+  margin: 0;
   color: #111827;
   font-size: 16px;
   line-height: 1.7;
@@ -755,9 +770,79 @@ textarea:disabled {
   font-size: 14px;
 }
 
+/* 位于转文字框下边线中央；文字滚动区域在按钮上方结束，二者不重叠。 */
+.voice-finish-button {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(216px, calc(100% - 32px));
+  height: 44px;
+  padding: 0 24px;
+  color: #ffffff;
+  background: #000000;
+  border: 1px solid #000000;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translate(-50%, 50%);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.voice-finish-button:hover:not(:disabled) {
+  background: #1f2937;
+  border-color: #1f2937;
+}
+
+.voice-finish-button:active:not(:disabled) {
+  transform: translate(-50%, calc(50% + 1px));
+}
+
+.voice-finish-button:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 3px;
+}
+
+.voice-finish-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
 .interview-dark .voice-transcript {
   background: #171717;
   border-color: #262626;
+}
+
+.interview-dark .voice-transcript-viewport {
+  scrollbar-color: #525252 transparent;
+}
+
+.interview-dark .voice-finish-button {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.interview-dark .voice-finish-button:hover:not(:disabled) {
+  color: #000000;
+  background: #f2f2f2;
+  border-color: #f2f2f2;
+}
+
+.interview-dark .voice-finish-button:focus-visible {
+  outline-color: #fafafa;
 }
 
 .interview-dark .voice-transcript-head {
@@ -2120,17 +2205,28 @@ textarea:disabled {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
-.interview-dark .interview-pause-button:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.28);
+.interview-dark .interview-pause-button,
+.interview-dark .interview-pause-button.is-paused {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
   box-shadow:
     0 5px 0 rgba(0, 0, 0, 0.38),
     0 13px 24px rgba(0, 0, 0, 0.5);
 }
 
+.interview-dark .interview-pause-button:hover:not(:disabled) {
+  color: #000000;
+  background: #f2f2f2;
+  border-color: #f2f2f2;
+}
+
 .interview-dark .interview-pause-button:disabled {
-  color: #71717a;
-  background: #27272a;
-  border-color: #3f3f46;
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+  opacity: 0.42;
+  filter: none;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
 }
 

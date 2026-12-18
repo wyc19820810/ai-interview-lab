@@ -16,7 +16,7 @@ function joinTranscript(parts) {
  * - TTS：window.speechSynthesis 朗读（按 language）
  * - ASR：SpeechRecognition / webkitSpeechRecognition 识别（按 language）
  *   持续识别（continuous + interimResults），检测到停顿 3 秒自动提交；
- *   答题倒计时到点强制打断，提交已识别文字或兜底文案。
+ *   也可以手动提前提交当前已显示的回答；倒计时到点强制提交已识别文字或兜底文案。
  * 全部做了浏览器兼容与 SSR 安全处理，仅在客户端初始化。
  */
 export function useSpeech({
@@ -360,6 +360,36 @@ export function useSpeech({
     stopRecognition,
   ]);
 
+  /**
+   * 结束本次回答：立即提交当前已识别的文字（含尚未变成 final 的 interim），
+   * 不用等待倒计时或 3 秒静音。复用 submitTranscript，保证只提交一次。
+   */
+  const finishAnswer = useCallback(() => {
+    if (
+      enginePausedRef.current ||
+      submittedRef.current ||
+      !answerActiveRef.current
+    ) {
+      return false;
+    }
+    if (!getAccumulatedText().trim()) {
+      setStatus("还没有识别到回答内容，请先说出回答。");
+      resetSilenceTimer();
+      return false;
+    }
+    // 先标记停止监听，再提交并关闭识别，避免 onend 在提交后重启识别。
+    setListening(false);
+    setStatus("回答已结束，正在评判...");
+    submitTranscript();
+    stopRecognition();
+    return true;
+  }, [
+    getAccumulatedText,
+    resetSilenceTimer,
+    stopRecognition,
+    submitTranscript,
+  ]);
+
   const pausePlayback = useCallback(() => {
     enginePausedRef.current = true;
 
@@ -459,7 +489,13 @@ export function useSpeech({
     };
 
     recognition.onresult = (event) => {
-      if (enginePausedRef.current) return;
+      if (
+        enginePausedRef.current ||
+        submittedRef.current ||
+        !answerActiveRef.current
+      ) {
+        return;
+      }
       resetSilenceTimerRef.current();
       let finalText = "";
       let interim = "";
@@ -592,6 +628,7 @@ export function useSpeech({
     stopListening,
     pausePlayback,
     resumePlayback,
+    finishAnswer,
     setStatus,
   };
 }
