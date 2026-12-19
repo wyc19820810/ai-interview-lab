@@ -110,12 +110,13 @@ async function main() {
         const bank = records[0].bank;
         const currentHashes = records.map((record) => record.questionHash);
         const [existingRows] = await connection.execute(
-          "SELECT id, question_hash FROM question_bank WHERE bank = ?",
+          "SELECT id, question_hash, is_custom FROM question_bank WHERE bank = ?",
           [bank]
         );
         const currentSet = new Set(currentHashes);
         const staleIds = existingRows
-          .filter((row) => !currentSet.has(row.question_hash))
+          // 管理后台新增的题目不在种子 JSON 中，重新导入时不可误删。
+          .filter((row) => !row.is_custom && !currentSet.has(row.question_hash))
           .map((row) => row.id);
 
         if (staleIds.length > 0) {

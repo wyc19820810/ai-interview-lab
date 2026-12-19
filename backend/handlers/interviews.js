@@ -19,6 +19,7 @@ import {
   serviceError,
   validateInterviewReport,
 } from "../lib/interview-records";
+import { syncLeaderboardAfterNewInterview } from "../lib/leaderboard";
 
 const MAX_INTERVIEW_ID_LENGTH = 64;
 const INTERVIEW_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -262,6 +263,13 @@ export async function POST(request) {
       );
       interviewRecordId = Number(result.insertId);
       created = true;
+      await syncLeaderboardAfterNewInterview(connection, {
+        userId: auth.user.id,
+        interviewRecordId,
+        position: normalizedPosition,
+        totalScore: report.totalScore,
+        recordedAt: endedAt,
+      });
     }
 
     for (const [index, message] of messages.entries()) {

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import {
+  BRAIN_TEASER_EVERY_OPTIONS,
   DEFAULT_DIFFICULTY,
   DIFFICULTY_OPTIONS,
   getPositionEvaluation,
@@ -275,6 +276,8 @@ export default function ConfigStep({
   setStressMode,
   brainTeaser,
   setBrainTeaser,
+  brainTeaserEvery,
+  setBrainTeaserEvery,
   englishMode,
   setEnglishMode,
   onConfirm,
@@ -283,6 +286,7 @@ export default function ConfigStep({
   resumeName,
 }) {
   const evaluation = getPositionEvaluation(position);
+  const brainTeaserEveryId = useId();
   const weightSummary = SCORE_DIMENSIONS.map(
     (dimension) =>
       `${dimension.label} ${Math.round(
@@ -333,10 +337,45 @@ export default function ConfigStep({
 
           <Toggle
             label="加入脑洞题"
-            desc="穿插脑筋急转弯与开放性思维题"
+            desc="岗位题库 + 共享脑洞题库双题库出题，按下方节奏穿插开放思维题"
             checked={brainTeaser}
             onChange={setBrainTeaser}
           />
+
+          {brainTeaser ? (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label
+                  htmlFor={brainTeaserEveryId}
+                  className="text-sm font-medium text-gray-900"
+                >
+                  脑洞题节奏
+                </label>
+                <div className="flex items-center gap-2 text-sm text-gray-700">
+                  <span>每</span>
+                  <select
+                    id={brainTeaserEveryId}
+                    aria-label="每几道岗位题后出一道脑洞题"
+                    value={brainTeaserEvery}
+                    onChange={(event) =>
+                      setBrainTeaserEvery(Number(event.target.value))
+                    }
+                    className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 font-medium text-gray-900 outline-none transition focus:border-black"
+                  >
+                    {BRAIN_TEASER_EVERY_OPTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                  <span>道岗位题后，出 1 道脑洞题</span>
+                </div>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-gray-500">
+                每完成 {brainTeaserEvery} 道岗位题，下一道自动切换为脑洞题，之后继续循环；本场使用岗位题库与共享脑洞题库联合出题。
+              </p>
+            </div>
+          ) : null}
 
           <Toggle
             label="全英文面试"

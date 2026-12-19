@@ -13,6 +13,7 @@ import ReportLandingStep from "../components/ReportLandingStep";
 import NextActionsStep from "../components/NextActionsStep";
 import LeaderboardStep from "../components/LeaderboardStep";
 import { requestJson } from "../lib/api-client";
+import { DEFAULT_BRAIN_TEASER_EVERY } from "../../shared/interview-config";
 import {
   requestInterviewer,
   requestReport,
@@ -41,6 +42,27 @@ const FavoritesStep = dynamic(() => import("../components/FavoritesStep"), {
 
 const QuestionBankStep = dynamic(
   () => import("../components/QuestionBankStep"),
+  {
+    loading: () => <StepLoading />,
+  }
+);
+
+const AdminQuestionBankStep = dynamic(
+  () => import("../components/AdminQuestionBankStep"),
+  {
+    loading: () => <StepLoading />,
+  }
+);
+
+const AdminLeaderboardStep = dynamic(
+  () => import("../components/AdminLeaderboardStep"),
+  {
+    loading: () => <StepLoading />,
+  }
+);
+
+const AdminUsersStep = dynamic(
+  () => import("../components/AdminUsersStep"),
   {
     loading: () => <StepLoading />,
   }
@@ -77,6 +99,7 @@ const STEPS = Object.freeze({
   FAVORITES: 12,
   REPORT_CENTER: 13,
   QUESTION_BANK: 14,
+  USERS: 15,
 });
 
 function createInterviewId() {
@@ -110,6 +133,7 @@ function createEmptyInterviewReport() {
 export default function Home() {
   const [step, setStep] = useState(STEPS.WELCOME);
   const [nickname, setNickname] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -117,6 +141,9 @@ export default function Home() {
   const [difficulty, setDifficulty] = useState("中");
   const [stressMode, setStressMode] = useState(false);
   const [brainTeaser, setBrainTeaser] = useState(false);
+  const [brainTeaserEvery, setBrainTeaserEvery] = useState(
+    DEFAULT_BRAIN_TEASER_EVERY
+  );
   const [englishMode, setEnglishMode] = useState(false);
 
   const [messages, setMessages] = useState([]);
@@ -172,7 +199,9 @@ export default function Home() {
 
         if (active && data?.user?.nickname) {
           setNickname(data.user.nickname);
-          setStep(STEPS.RESUME);
+          const admin = data.user.role === "admin";
+          setIsAdmin(admin);
+          setStep(admin ? STEPS.WELCOME : STEPS.RESUME);
         }
       } catch (error) {
         // 未登录（401）或网络异常时退回访客状态
@@ -191,19 +220,30 @@ export default function Home() {
   }, []);
 
   function currentConfig() {
-    return { difficulty, stressMode, brainTeaser, englishMode };
+    return {
+      difficulty,
+      stressMode,
+      brainTeaser,
+      brainTeaserEvery,
+      englishMode,
+    };
   }
 
   // 品牌首页按登录状态显示「登录」或「进入面试」
   function handleStart() {
-    setPosition("");
-    setResumeSnapshot(null);
-
     if (!nickname) {
       setStep(STEPS.LOGIN);
       return;
     }
 
+    if (isAdmin) {
+      setPageReturnStep(STEPS.WELCOME);
+      setStep(STEPS.QUESTION_BANK);
+      return;
+    }
+
+    setPosition("");
+    setResumeSnapshot(null);
     setStep(STEPS.RESUME);
   }
 
@@ -215,15 +255,18 @@ export default function Home() {
     }
 
     setNickname(name);
+    const admin = user?.role === "admin";
+    setIsAdmin(admin);
     setLogoutError("");
     resetSession();
     setPosition("");
     setDifficulty("中");
     setStressMode(false);
     setBrainTeaser(false);
+    setBrainTeaserEvery(DEFAULT_BRAIN_TEASER_EVERY);
     setEnglishMode(false);
     setResumeSnapshot(null);
-    setStep(STEPS.RESUME);
+    setStep(admin ? STEPS.WELCOME : STEPS.RESUME);
   }
 
   async function handleLogout() {
@@ -257,10 +300,12 @@ export default function Home() {
 
     resetSession();
     setNickname("");
+    setIsAdmin(false);
     setPosition("");
     setDifficulty("中");
     setStressMode(false);
     setBrainTeaser(false);
+    setBrainTeaserEvery(DEFAULT_BRAIN_TEASER_EVERY);
     setEnglishMode(false);
     setResumeSnapshot(null);
     setStep(STEPS.LOGIN);
@@ -556,6 +601,10 @@ export default function Home() {
     openPage(STEPS.LEADERBOARD);
   }
 
+  function handleOpenUsers() {
+    openPage(STEPS.USERS);
+  }
+
   function handleGoHome() {
     resetSession();
     setPosition("");
@@ -676,6 +725,10 @@ export default function Home() {
       return "leaderboard";
     }
 
+    if (step === STEPS.USERS) {
+      return "users";
+    }
+
     if (step === STEPS.REPORT_CENTER) {
       return reportCenterTab === "plan" ? "plan" : "report";
     }
@@ -704,6 +757,7 @@ export default function Home() {
       <div className="app-shell">
         <AppHeader
           nickname={nickname}
+          admin={isAdmin}
           active={getHeaderActive()}
           loggingOut={loggingOut}
           logoutError={logoutError}
@@ -716,6 +770,7 @@ export default function Home() {
           onOpenPlan={handleOpenPlan}
           onOpenNotes={handleOpenNotes}
           onOpenLeaderboard={handleOpenLeaderboard}
+          onOpenUsers={handleOpenUsers}
           onLogout={handleLogout}
         />
         <main className="app-main">{content}</main>
@@ -736,6 +791,7 @@ export default function Home() {
       <WelcomeStep
         onStart={handleStart}
         loggedIn={Boolean(nickname)}
+        admin={isAdmin}
         nickname={nickname}
         onSwitchAccount={handleSwitchAccount}
       />
@@ -780,6 +836,8 @@ export default function Home() {
         setStressMode={setStressMode}
         brainTeaser={brainTeaser}
         setBrainTeaser={setBrainTeaser}
+        brainTeaserEvery={brainTeaserEvery}
+        setBrainTeaserEvery={setBrainTeaserEvery}
         englishMode={englishMode}
         setEnglishMode={setEnglishMode}
         onConfirm={handleEnterInterview}
@@ -868,7 +926,13 @@ export default function Home() {
   }
 
   if (step === STEPS.LEADERBOARD) {
-    return withHeader(<LeaderboardStep onBack={closePage} />);
+    return withHeader(
+      isAdmin ? (
+        <AdminLeaderboardStep />
+      ) : (
+        <LeaderboardStep onBack={closePage} />
+      )
+    );
   }
 
   if (step === STEPS.HISTORY) {
@@ -880,7 +944,13 @@ export default function Home() {
   }
 
   if (step === STEPS.QUESTION_BANK) {
-    return withHeader(<QuestionBankStep />);
+    return withHeader(
+      isAdmin ? <AdminQuestionBankStep /> : <QuestionBankStep />
+    );
+  }
+
+  if (step === STEPS.USERS && isAdmin) {
+    return withHeader(<AdminUsersStep />);
   }
 
   if (step === STEPS.REPORT_CENTER) {

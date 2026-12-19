@@ -2,7 +2,7 @@
  * AI 模拟面试启动器自检脚本。
  *
  * 退出码：
- *   0  - 数据库、表结构、题库均已就绪
+ *   0  - 数据库、表结构、默认账号、题库均已就绪
  *   10 - 需要运行 npm run db:init
  *   11 - 需要运行 npm run db:seed-questions
  *   2  - 配置无效、缺少依赖或数据库连接失败
@@ -10,10 +10,14 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const mysql = require("mysql2/promise");
+const bcrypt = require("bcryptjs");
 
 const projectRoot = process.cwd();
 const parseDatabaseUrl = require(
   path.join(projectRoot, "backend", "lib", "database-url.cjs")
+);
+const { DEFAULT_ACCOUNTS } = require(
+  path.join(projectRoot, "backend", "lib", "default-accounts.cjs")
 );
 
 const REQUIRED_TABLES = [
@@ -27,6 +31,7 @@ const REQUIRED_TABLES = [
 ];
 
 const REQUIRED_COLUMNS = [
+  "users.role",
   "interview_messages.answer_outline",
   "interview_sessions.history_comparison",
   "interview_sessions.report_analysis",
@@ -74,6 +79,40 @@ function connectOptions(config) {
     charset: "utf8mb4",
     connectTimeout: 5000,
   };
+}
+
+async function areDefaultAccountsReady(connection) {
+  const [rows] = await connection.query(
+    `SELECT username, role, password_hash
+       FROM users
+      WHERE username IN (${DEFAULT_ACCOUNTS.map(() => "?").join(", ")})`,
+    DEFAULT_ACCOUNTS.map((account) => account.username)
+  );
+  const accountsByUsername = new Map(
+    rows.map((row) => [row.username, row])
+  );
+
+  for (const account of DEFAULT_ACCOUNTS) {
+    const current = accountsByUsername.get(account.username);
+
+    if (
+      !current ||
+      current.role !== account.role ||
+      typeof current.password_hash !== "string"
+    ) {
+      return false;
+    }
+
+    try {
+      if (!(await bcrypt.compare(account.password, current.password_hash))) {
+        return false;
+      }
+    } catch (error) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 async function selfCheck() {
@@ -150,6 +189,13 @@ async function selfCheck() {
         `自检：表结构需要升级（缺少 ${missingColumns.join(
           ", "
         )}），需要运行 npm run db:init。`
+      );
+      return 10;
+    }
+
+    if (!(await areDefaultAccountsReady(connection))) {
+      console.log(
+        "自检：默认账号缺失、角色或密码不符合初始化配置，需要运行 npm run db:init。"
       );
       return 10;
     }

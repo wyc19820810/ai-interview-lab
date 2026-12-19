@@ -30,7 +30,7 @@ export async function POST(request) {
 
   try {
     const [rows] = await getPool().execute(
-      "SELECT id, username, password_hash FROM users WHERE username = ? LIMIT 1",
+      "SELECT id, username, password_hash, role FROM users WHERE username = ? LIMIT 1",
       [username]
     );
 
@@ -85,6 +85,7 @@ export async function POST(request) {
       user: {
         id: Number(userRow.id),
         nickname: userRow.username,
+        role: userRow.role === "admin" ? "admin" : "user",
       },
     });
   } catch (error) {

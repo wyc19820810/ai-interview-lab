@@ -13,6 +13,7 @@ export async function requestInterviewer(
       difficulty: config.difficulty,
       stressMode: config.stressMode,
       brainTeaser: config.brainTeaser,
+      brainTeaserEvery: config.brainTeaserEvery,
       englishMode: Boolean(config.englishMode),
       messages,
       resumeText,

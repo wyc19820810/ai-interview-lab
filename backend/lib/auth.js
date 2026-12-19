@@ -48,8 +48,8 @@ export async function getCurrentUser() {
 
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
   const [rows] = await getPool().execute(
-    `SELECT users.id, users.username
-       FROM auth_sessions
+    `SELECT users.id, users.username, users.role
+        FROM auth_sessions
        JOIN users ON users.id = auth_sessions.user_id
       WHERE auth_sessions.token_hash = ?
         AND auth_sessions.expires_at > NOW(3)
@@ -64,6 +64,7 @@ export async function getCurrentUser() {
   return {
     id: Number(rows[0].id),
     nickname: rows[0].username,
+    role: rows[0].role === "admin" ? "admin" : "user",
   };
 }
 
@@ -93,6 +94,26 @@ export async function requireUser() {
       ),
     };
   }
+}
+
+export async function requireAdmin() {
+  const auth = await requireUser();
+
+  if (auth.response) {
+    return auth;
+  }
+
+  if (auth.user.role !== "admin") {
+    return {
+      user: null,
+      response: Response.json(
+        { error: "该操作仅限管理员使用。" },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return auth;
 }
 
 function useSecureCookie() {

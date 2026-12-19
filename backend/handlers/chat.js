@@ -1,6 +1,7 @@
 import { requireUser } from "../lib/auth";
 import { requestDeepSeek } from "../lib/deepseek";
 import {
+  getNextQuestionPlan,
   getDifficulty,
   getPositionEvaluation,
   normalizePosition,
@@ -42,6 +43,7 @@ export async function POST(request) {
     difficulty,
     stressMode,
     brainTeaser,
+    brainTeaserEvery,
     englishMode,
     messages,
     resumeText,
@@ -73,13 +75,20 @@ export async function POST(request) {
   const hasBrainTeaser = brainTeaser === true;
   const isEnglish = englishMode === true;
   const history = normalizeInterviewMessages(messages);
+  const questionPlan = getNextQuestionPlan({
+    brainTeaser: hasBrainTeaser,
+    brainTeaserEvery,
+    messages: history,
+  });
 
   const toneRule = isStress
     ? "语气要严厉、挑剔，模拟多位面试官的压力面，不断质疑和追问候选人的回答，指出漏洞。"
     : "语气温和、鼓励，对候选人回答得好的地方给予肯定，再自然地继续追问。";
 
-  const brainTeaserRule = hasBrainTeaser
-    ? "在专业问题之外，结合脑洞题库候选题视情况穿插 1-2 道开放性思维题，考察候选人的应变与创新思维。"
+  const brainTeaserRule = questionPlan.enabled
+    ? questionPlan.isBrainTeaser
+      ? `本场已开启脑洞题，出题节奏为每 ${questionPlan.every} 道岗位题后出 1 道脑洞题。当前是第 ${questionPlan.nextQuestionNumber} 题，属于脑洞题轮次：必须从本轮提供的脑洞题库候选题中选择一道作为唯一主问题，不得改问岗位题或用其他题目替代；下一轮起回到岗位题库。`
+      : `本场已开启脑洞题，出题节奏为每 ${questionPlan.every} 道岗位题后出 1 道脑洞题。当前是第 ${questionPlan.nextQuestionNumber} 题，属于岗位题轮次：本轮只出岗位题，不得提前出脑洞题；每完成 ${questionPlan.every} 道岗位题后的下一轮才切换为脑洞题轮次。`
     : "";
 
   let questionBankReference = [];
@@ -89,11 +98,13 @@ export async function POST(request) {
       position: normalizedPosition,
       difficulty: difficultyOption.value,
       brainTeaser: hasBrainTeaser,
+      brainTeaserEvery: questionPlan.every,
       messages: history,
     });
     questionBankReference = buildQuestionBankPrompt({
       ...questionBankContext,
       english: isEnglish,
+      questionPlan,
     });
   } catch (error) {
     console.error("读取题库候选题失败：", error);
@@ -105,7 +116,7 @@ export async function POST(request) {
     const knowledgeBaseContext = await getKnowledgeBasePromptContext({
       position: normalizedPosition,
       messages: history,
-      brainTeaser: hasBrainTeaser,
+      brainTeaser: questionPlan.isBrainTeaser,
     });
     knowledgeBaseReference = buildKnowledgeBasePrompt(knowledgeBaseContext);
   } catch (error) {
@@ -122,7 +133,9 @@ export async function POST(request) {
     ...questionBankReference,
     ...knowledgeBaseReference,
     "面试开始时，请先简短打招呼（称呼候选人昵称），然后提出第一道专业题。",
-    "面试应覆盖技术知识、项目经历深挖、场景题、行为题四类；若当前对话尚未覆盖某类，请结合候选题和候选人简历优先安排。",
+    questionPlan.isBrainTeaser
+      ? ""
+      : "面试应覆盖技术知识、项目经历深挖、场景题、行为题四类；若当前对话尚未覆盖某类，请结合候选题和候选人简历优先安排。",
     "之后根据候选人的每次回答先简短评价，再进行追问。每次只问一个问题，不要一次提出多个问题。",
     "你的回复会直接作为纯文本面试气泡展示。请使用自然语言纯文本，不要使用任何 Markdown 语法（例如 **加粗**、__下划线__、# 标题、反引号、代码块、列表标记）；不要用 ** 等符号包裹问题、关键词或评价。",
     isEnglish

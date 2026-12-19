@@ -48,6 +48,7 @@ export async function POST(request) {
     user = {
       id: Number(result.insertId),
       nickname: username,
+      role: "user",
     };
   } catch (error) {
     if (connection) {

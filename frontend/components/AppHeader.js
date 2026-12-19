@@ -12,8 +12,17 @@ const NAV_ITEMS = [
   { key: "leaderboard", label: "排行榜", handler: "onOpenLeaderboard" },
 ];
 
+const ADMIN_NAV_ITEMS = [
+  { key: "home", label: "首页", handler: "onGoHome" },
+  { key: "questionBank", label: "参考题库", handler: "onOpenQuestionBank" },
+  { key: "notes", label: "笔记", handler: "onOpenNotes" },
+  { key: "leaderboard", label: "排行榜", handler: "onOpenLeaderboard" },
+  { key: "users", label: "用户管理", handler: "onOpenUsers" },
+];
+
 export default function AppHeader({
   nickname,
+  admin = false,
   active,
   loggingOut,
   logoutError,
@@ -26,6 +35,7 @@ export default function AppHeader({
   onOpenPlan,
   onOpenNotes,
   onOpenLeaderboard,
+  onOpenUsers,
   onLogout,
 }) {
   const handlers = {
@@ -38,14 +48,16 @@ export default function AppHeader({
     onOpenPlan,
     onOpenNotes,
     onOpenLeaderboard,
+    onOpenUsers,
   };
+  const items = admin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
         <div className="order-1 shrink-0">
           <p className="text-sm font-black tracking-tight text-gray-900">
-            AI 模拟面试
+            {admin ? "AI 模拟面试 · 管理中心" : "AI 模拟面试"}
           </p>
           <p className="hidden text-[11px] text-gray-400 sm:block">
             面试复盘与提升
@@ -56,7 +68,7 @@ export default function AppHeader({
           className="order-3 flex w-full min-w-0 flex-wrap items-center gap-1 sm:order-2 sm:w-auto sm:flex-1"
           aria-label="主导航"
         >
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const onClick = handlers[item.handler];
             const isActive = active === item.key;
 
@@ -85,6 +97,11 @@ export default function AppHeader({
           >
             {nickname}
           </span>
+          {admin ? (
+            <span className="rounded-full bg-black px-2 py-1 text-[11px] font-semibold text-white">
+              管理员
+            </span>
+          ) : null}
           <button
             type="button"
             onClick={onLogout}

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "db:init": "node --env-file=.env.local backend/scripts/init-db.js",
+    "db:admin": "node --env-file-if-exists=.env.local backend/scripts/create-admin.mjs",
     "db:seed-questions": "node --env-file-if-exists=.env.local backend/scripts/seed-question-bank.mjs",
     "db:seed-test": "node --env-file=.env.local backend/scripts/seed-test-user.mjs",
     "test:auth": "node --env-file-if-exists=.env.local backend/scripts/test-auth.mjs",

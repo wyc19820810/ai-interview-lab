@@ -1,13 +1,18 @@
 import mysql from "mysql2/promise";
 import parseDatabaseUrl from "../lib/database-url.cjs";
 import {
+  BRAIN_TEASER_EVERY_OPTIONS,
   calculateTotalScore,
+  DEFAULT_BRAIN_TEASER_EVERY,
+  getNextQuestionPlan,
   getPositionEvaluation,
   getQuestionTypeForCategory,
+  normalizeBrainTeaserEvery,
   normalizePosition,
   POSITIONS,
 } from "../../shared/interview-config.js";
 import {
+  buildQuestionBankPrompt,
   getQuestionBankNameForPosition,
   getQuestionBankPromptContext,
 } from "../lib/question-bank.js";
@@ -136,7 +141,48 @@ try {
     `bank=${pythonContext.bank} count=${pythonContext.candidates.length} types=${JSON.stringify(pythonTypes)}`
   );
 
-  const brainContext = await getQuestionBankPromptContext({
+  const historyWithAssistantCount = (count) =>
+    Array.from({ length: count }, (_, index) => ({
+      role: "assistant",
+      content: `历史面试问题 ${index + 1}`,
+    }));
+  const planFor = (asked, every = DEFAULT_BRAIN_TEASER_EVERY) =>
+    getNextQuestionPlan({
+      brainTeaser: true,
+      brainTeaserEvery: every,
+      messages: historyWithAssistantCount(asked),
+    });
+
+  record(
+    "脑洞题节奏默认每 3 道岗位题出 1 道，且非法值回退默认值",
+    DEFAULT_BRAIN_TEASER_EVERY === 3 &&
+      normalizeBrainTeaserEvery(2) === 2 &&
+      normalizeBrainTeaserEvery("bad") === 3 &&
+      normalizeBrainTeaserEvery(99) === 3 &&
+      BRAIN_TEASER_EVERY_OPTIONS.includes(3)
+  );
+  record(
+    "脑洞题在前三题之后出现，第四题为脑洞、第五题回到岗位",
+    planFor(0).isBrainTeaser === false &&
+      planFor(1).isBrainTeaser === false &&
+      planFor(2).isBrainTeaser === false &&
+      planFor(3).isBrainTeaser === true &&
+      planFor(3).nextQuestionNumber === 4 &&
+      planFor(4).isBrainTeaser === false
+  );
+  record(
+    "脑洞题节奏可调整，关闭脑洞选项时不进入脑洞轮次",
+    planFor(1, 2).isBrainTeaser === false &&
+      planFor(2, 2).isBrainTeaser === true &&
+      planFor(3, 2).isBrainTeaser === false &&
+      getNextQuestionPlan({
+        brainTeaser: false,
+        brainTeaserEvery: 3,
+        messages: historyWithAssistantCount(3),
+      }).isBrainTeaser === false
+  );
+
+  const directedStartContext = await getQuestionBankPromptContext({
     position: "Python算法工程师",
     difficulty: "高",
     brainTeaser: true,
@@ -145,10 +191,57 @@ try {
   });
 
   record(
-    "开启脑洞题时注入共享脑洞候选题",
-    brainContext.brainCandidates.length === 5 &&
+    "开启脑洞题的第一轮仅注入岗位候选题",
+    directedStartContext.questionPlan.isBrainTeaser === false &&
+      directedStartContext.candidates.length === 10 &&
+      hasSixQuotas(countTypes(directedStartContext.candidates)) &&
+      directedStartContext.brainCandidates.length === 0,
+    `position=${directedStartContext.candidates.length} brain=${directedStartContext.brainCandidates.length}`
+  );
+
+  const brainContext = await getQuestionBankPromptContext({
+    position: "Python算法工程师",
+    difficulty: "高",
+    brainTeaser: true,
+    messages: historyWithAssistantCount(3),
+    executor: connection,
+  });
+
+  record(
+    "默认节奏第四轮仅注入共享脑洞候选题",
+    brainContext.questionPlan.isBrainTeaser === true &&
+      brainContext.questionPlan.nextQuestionNumber === 4 &&
+      brainContext.candidates.length === 0 &&
+      brainContext.brainCandidates.length === 5 &&
       brainContext.brainCandidates.every((item) => item.question),
-    `count=${brainContext.brainCandidates.length}`
+    `position=${brainContext.candidates.length} brain=${brainContext.brainCandidates.length}`
+  );
+
+  const brainPrompt = buildQuestionBankPrompt({
+    ...brainContext,
+    questionPlan: brainContext.questionPlan,
+  }).join("\n");
+  record(
+    "脑洞轮次的提示词明确要求只能用脑洞候选题",
+    brainPrompt.includes("本轮是脑洞题轮次") &&
+      brainPrompt.includes("本轮必须使用上方脑洞题库候选题") &&
+      brainPrompt.includes("不得改问岗位题") &&
+      brainPrompt.includes("出题节奏指定为脑洞题轮次") &&
+      brainPrompt.includes(brainContext.brainCandidates[0].question)
+  );
+
+  const backToPositionContext = await getQuestionBankPromptContext({
+    position: "Python算法工程师",
+    difficulty: "高",
+    brainTeaser: true,
+    messages: historyWithAssistantCount(4),
+    executor: connection,
+  });
+  record(
+    "脑洞题之后第五轮恢复只注入岗位候选题",
+    backToPositionContext.questionPlan.isBrainTeaser === false &&
+      backToPositionContext.candidates.length === 10 &&
+      backToPositionContext.brainCandidates.length === 0
   );
 
   const askedQuestion = frontendContext.candidates[0]?.question;

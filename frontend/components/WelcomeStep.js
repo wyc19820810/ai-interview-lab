@@ -3,6 +3,7 @@
 export default function WelcomeStep({
   onStart,
   loggedIn = false,
+  admin = false,
   nickname = "",
   onSwitchAccount,
 }) {
@@ -42,7 +43,7 @@ export default function WelcomeStep({
           onClick={() => onStart()}
           className="mt-10 rounded-full bg-black px-12 py-3.5 text-base font-medium text-white transition hover:bg-gray-800"
         >
-          {loggedIn ? "进入面试" : "登录"}
+          {loggedIn ? (admin ? "进入管理" : "进入面试") : "登录"}
         </button>
         {loggedIn && onSwitchAccount ? (
           <button

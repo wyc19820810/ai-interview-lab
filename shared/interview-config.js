@@ -65,6 +65,42 @@ export function getDifficulty(value) {
 export const GLOBAL_INTERVIEW_SECONDS = 20 * 60;
 export const MAX_ANSWERS = 5;
 
+export const DEFAULT_BRAIN_TEASER_EVERY = 3;
+export const BRAIN_TEASER_EVERY_OPTIONS = Object.freeze([1, 2, 3, 4, 5]);
+
+export function normalizeBrainTeaserEvery(value) {
+  const every = Number(value);
+  return BRAIN_TEASER_EVERY_OPTIONS.includes(every)
+    ? every
+    : DEFAULT_BRAIN_TEASER_EVERY;
+}
+
+/**
+ * 根据此前已经发出的面试官提问数计算当前轮次。
+ * 开启脑洞题后，每 N 道岗位题之后的一道题切换为共享脑洞题，再回到岗位题。
+ */
+export function getNextQuestionPlan({
+  brainTeaser = false,
+  brainTeaserEvery = DEFAULT_BRAIN_TEASER_EVERY,
+  messages = [],
+} = {}) {
+  const every = normalizeBrainTeaserEvery(brainTeaserEvery);
+  const askedQuestionCount = (Array.isArray(messages) ? messages : []).filter(
+    (message) => message?.role === "assistant"
+  ).length;
+  const nextQuestionNumber = askedQuestionCount + 1;
+  const enabled = brainTeaser === true;
+
+  return {
+    enabled,
+    every,
+    askedQuestionCount,
+    nextQuestionNumber,
+    isBrainTeaser:
+      enabled && nextQuestionNumber % (every + 1) === 0,
+  };
+}
+
 export const SCORE_DIMENSIONS = [
   { key: "knowledge", label: "专业知识水平", weight: 0.3 },
   { key: "experience", label: "专业技能经验", weight: 0.3 },
