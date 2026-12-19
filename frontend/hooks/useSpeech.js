@@ -13,12 +13,16 @@ function joinTranscript(parts) {
 
 /**
  * 浏览器 Web Speech API 封装：
- * - TTS：window.speechSynthesis 朗读（按 language）
+ * - TTS：优先请求服务端微软 Edge 男性神经语音（/api/tts），返回 MP3 后用 Audio 播放；
+ *   网络、接口或自动播放失败时，自动回退到 window.speechSynthesis。
  * - ASR：SpeechRecognition / webkitSpeechRecognition 识别（按 language）
  *   持续识别（continuous + interimResults），检测到停顿 3 秒自动提交；
  *   也可以手动提前提交当前已显示的回答；倒计时到点强制提交已识别文字或兜底文案。
  * 全部做了浏览器兼容与 SSR 安全处理，仅在客户端初始化。
  */
+const SERVER_TTS_URL = "/api/tts";
+const SERVER_TTS_TIMEOUT_MS = 12_000;
+
 export function useSpeech({
   onFinalResult,
   maxDuration,
@@ -48,6 +52,12 @@ export function useSpeech({
   const submittedRef = useRef(false);
   const manuallyStoppedRef = useRef(false);
   const speakingVersionRef = useRef(0);
+  const speechFetchAbortRef = useRef(null);
+  const speechFetchTimeoutRef = useRef(null);
+  const speechAudioRef = useRef(null);
+  const speechAudioUrlRef = useRef(null);
+  const speechTextRef = useRef("");
+  const speechPlaybackTokenRef = useRef(0);
 
   const onFinalRef = useRef(onFinalResult);
   onFinalRef.current = onFinalResult;
@@ -218,63 +228,252 @@ export function useSpeech({
     );
   }, []);
 
-  const speak = useCallback(
-    (text) => {
-      if (typeof window === "undefined" || !window.speechSynthesis || !text) {
+  const releaseSpeechAudio = useCallback(() => {
+    speechPlaybackTokenRef.current += 1;
+    const audio = speechAudioRef.current;
+    if (audio) {
+      speechAudioRef.current = null;
+      audio.onended = null;
+      audio.onerror = null;
+      try {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch (error) {
+        // 音频元素已失效时忽略清理异常
+      }
+    }
+
+    const url = speechAudioUrlRef.current;
+    if (url) {
+      speechAudioUrlRef.current = null;
+      try {
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        // 忽略无法撤销的对象 URL
+      }
+    }
+  }, []);
+
+  const abortSpeechRequest = useCallback(() => {
+    if (speechFetchTimeoutRef.current) {
+      clearTimeout(speechFetchTimeoutRef.current);
+      speechFetchTimeoutRef.current = null;
+    }
+    const controller = speechFetchAbortRef.current;
+    if (controller) {
+      speechFetchAbortRef.current = null;
+      try {
+        controller.abort();
+      } catch (error) {
+        // 已完成的请求无法再次取消
+      }
+    }
+  }, []);
+
+  const finishSpeaking = useCallback(
+    (version) => {
+      if (version !== speakingVersionRef.current) return;
+      speakingVersionRef.current += 1;
+      abortSpeechRequest();
+      releaseSpeechAudio();
+      setSpeaking(false);
+      setStatus("请开始回答");
+      onSpeakEndRef.current && onSpeakEndRef.current();
+    },
+    [abortSpeechRequest, releaseSpeechAudio]
+  );
+
+  /**
+   * 在线神经语音不可用（断网、接口异常、自动播放受限）时，
+   * 自动回退到浏览器自带语音；出错也结束本轮，避免面试流程卡住。
+   */
+  const speakWithBrowser = useCallback(
+    (text, version) => {
+      if (version !== speakingVersionRef.current) return;
+      const synth =
+        typeof window !== "undefined" ? window.speechSynthesis : null;
+      const Synthesizer =
+        typeof window !== "undefined" ? window.SpeechSynthesisUtterance : null;
+      if (!synth || typeof Synthesizer !== "function") {
+        finishSpeaking(version);
         return;
       }
-      const synth = window.speechSynthesis;
-      const version = speakingVersionRef.current + 1;
-      speakingVersionRef.current = version;
-      synth.cancel();
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = languageRef.current || "zh-CN";
-      const voice = pickVoice();
-      if (voice) {
-        utterance.voice = voice;
-      }
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      utterance.volume = 1;
-
-      utterance.onstart = () => {
-        if (version !== speakingVersionRef.current) return;
-        setSpeaking(true);
-        setStatus("面试官正在说话...");
-      };
-      utterance.onend = () => {
-        if (version !== speakingVersionRef.current) return;
-        setSpeaking(false);
-        setStatus("请开始回答");
-        onSpeakEndRef.current && onSpeakEndRef.current();
-      };
-      utterance.onerror = () => {
-        if (version !== speakingVersionRef.current) return;
-        setSpeaking(false);
-      };
-
-      setSpeaking(true);
-      setStatus("面试官正在说话...");
       try {
+        const utterance = new Synthesizer(text);
+        utterance.lang = languageRef.current || "zh-CN";
+        const voice = pickVoice();
+        if (voice) {
+          utterance.voice = voice;
+        }
+        utterance.rate = 1;
+        utterance.pitch = 1;
+        utterance.volume = 1;
+        utterance.onend = () => finishSpeaking(version);
+        utterance.onerror = () => finishSpeaking(version);
+        synth.cancel();
         synth.speak(utterance);
       } catch (error) {
-        if (version === speakingVersionRef.current) {
-          setSpeaking(false);
-        }
+        finishSpeaking(version);
       }
     },
-    [pickVoice]
+    [finishSpeaking, pickVoice]
+  );
+
+  const startAudioPlayback = useCallback(
+    (version, audio, text) => {
+      if (version !== speakingVersionRef.current || enginePausedRef.current) {
+        return;
+      }
+      const token = speechPlaybackTokenRef.current + 1;
+      speechPlaybackTokenRef.current = token;
+      const fallback = () => {
+        if (
+          version !== speakingVersionRef.current ||
+          token !== speechPlaybackTokenRef.current
+        ) {
+          return;
+        }
+        releaseSpeechAudio();
+        speakWithBrowser(text, version);
+      };
+
+      try {
+        const playback = audio.play();
+        if (playback && typeof playback.catch === "function") {
+          playback.catch(() => fallback());
+        }
+      } catch (error) {
+        fallback();
+      }
+    },
+    [releaseSpeechAudio, speakWithBrowser]
+  );
+
+  const speak = useCallback(
+    (text) => {
+      if (
+        typeof window === "undefined" ||
+        typeof text !== "string" ||
+        !text.trim()
+      ) {
+        return;
+      }
+
+      const normalizedText = text.trim();
+      const version = speakingVersionRef.current + 1;
+      speakingVersionRef.current = version;
+      speechTextRef.current = normalizedText;
+      abortSpeechRequest();
+      releaseSpeechAudio();
+      if (window.speechSynthesis) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (error) {
+          // 旧浏览器语音取消失败不影响本轮播报
+        }
+      }
+      setSpeaking(true);
+      setStatus("面试官正在说话...");
+
+      if (
+        typeof fetch !== "function" ||
+        typeof AbortController !== "function" ||
+        typeof URL === "undefined" ||
+        typeof URL.createObjectURL !== "function" ||
+        typeof window.Audio !== "function"
+      ) {
+        speakWithBrowser(normalizedText, version);
+        return;
+      }
+
+      const controller = new AbortController();
+      speechFetchAbortRef.current = controller;
+      const timeoutId = setTimeout(() => {
+        if (speechFetchAbortRef.current === controller) {
+          controller.abort();
+        }
+      }, SERVER_TTS_TIMEOUT_MS);
+      speechFetchTimeoutRef.current = timeoutId;
+
+      (async () => {
+        let objectUrl = null;
+        try {
+          const response = await fetch(SERVER_TTS_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: normalizedText,
+              language: languageRef.current || "zh-CN",
+            }),
+            signal: controller.signal,
+            credentials: "same-origin",
+          });
+          if (version !== speakingVersionRef.current) return;
+          if (!response.ok) {
+            throw new Error(`TTS request failed: ${response.status}`);
+          }
+          const contentType = response.headers.get("content-type") || "";
+          if (!contentType.toLowerCase().includes("audio/")) {
+            throw new Error("TTS response is not audio");
+          }
+
+          const audioBlob = await response.blob();
+          if (version !== speakingVersionRef.current) return;
+          if (!audioBlob.size) {
+            throw new Error("TTS response is empty");
+          }
+
+          objectUrl = URL.createObjectURL(audioBlob);
+          speechAudioUrlRef.current = objectUrl;
+          const audio = new window.Audio(objectUrl);
+          speechAudioRef.current = audio;
+          audio.onended = () => finishSpeaking(version);
+          audio.onerror = () => {
+            if (version !== speakingVersionRef.current) return;
+            releaseSpeechAudio();
+            speakWithBrowser(normalizedText, version);
+          };
+
+          if (!enginePausedRef.current) {
+            startAudioPlayback(version, audio, normalizedText);
+          }
+        } catch (error) {
+          if (version !== speakingVersionRef.current) return;
+          releaseSpeechAudio();
+          speakWithBrowser(normalizedText, version);
+        } finally {
+          if (speechFetchAbortRef.current === controller) {
+            clearTimeout(timeoutId);
+            speechFetchAbortRef.current = null;
+            speechFetchTimeoutRef.current = null;
+          }
+        }
+      })();
+    },
+    [
+      abortSpeechRequest,
+      finishSpeaking,
+      releaseSpeechAudio,
+      speakWithBrowser,
+      startAudioPlayback,
+    ]
   );
 
   const cancelSpeak = useCallback(() => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      return;
-    }
     speakingVersionRef.current += 1;
-    window.speechSynthesis.cancel();
+    abortSpeechRequest();
+    releaseSpeechAudio();
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (error) {
+        // 取消失败时仍清理本地播放状态
+      }
+    }
     setSpeaking(false);
-  }, []);
+  }, [abortSpeechRequest, releaseSpeechAudio]);
 
   const beginRecognition = useCallback(() => {
     const recognition = recognitionRef.current;
@@ -393,6 +592,18 @@ export function useSpeech({
   const pausePlayback = useCallback(() => {
     enginePausedRef.current = true;
 
+    const audio = speechAudioRef.current;
+    if (audio) {
+      speechPlaybackTokenRef.current += 1;
+      if (!audio.paused) {
+        try {
+          audio.pause();
+        } catch (error) {
+          // 音频尚未开始或已停止时忽略
+        }
+      }
+    }
+
     if (typeof window !== "undefined" && window.speechSynthesis) {
       const synth = window.speechSynthesis;
       if (synth.speaking && !synth.paused) {
@@ -416,6 +627,15 @@ export function useSpeech({
 
   const resumePlayback = useCallback(() => {
     enginePausedRef.current = false;
+
+    const audio = speechAudioRef.current;
+    if (audio && !audio.ended) {
+      startAudioPlayback(
+        speakingVersionRef.current,
+        audio,
+        speechTextRef.current
+      );
+    }
 
     if (typeof window !== "undefined" && window.speechSynthesis) {
       const synth = window.speechSynthesis;
@@ -446,7 +666,7 @@ export function useSpeech({
       beginRecognition();
       setStatus("正在聆听你的回答...");
     }
-  }, [beginRecognition, setStatus, startAnswerCountdown]);
+  }, [beginRecognition, setStatus, startAnswerCountdown, startAudioPlayback]);
 
   // 初始化语音识别实例（仅客户端）
   useEffect(() => {

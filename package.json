@@ -18,6 +18,7 @@
     "test:cloud": "node --env-file-if-exists=.env.local backend/scripts/test-cloud.mjs"
   },
   "dependencies": {
+    "@andresaya/edge-tts": "1.9.2",
     "@tailwindcss/postcss": "^4.3.5",
     "bcryptjs": "^3.0.3",
     "html2canvas-pro": "^2.6.6",

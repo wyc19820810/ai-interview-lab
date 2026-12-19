@@ -11,7 +11,7 @@ AI 模拟面试与能力提升平台（面衡·InterGauge）面向计算机相�
 ## 主要功能
 
 - **岗位化题库与轻量 RAG**：内置 Web 前端 208 题、Python 110 题、共享脑洞 520 题（共 838 题），覆盖技术知识、项目经历、场景题、行为题四类；出题、追问和报告会按当前岗位、对话、简历摘要及脑洞模式检索 Markdown 知识块与三份题库的题目/答案/评分标准，经 BM25 排序后只注入有限参考片段。
-- **文字与语音面试**：支持浏览器语音朗读/识别、压力面、全英文面试、单题限时与可视化读条；语音作答时可点击“结束回答”提前提交当前转写内容，无需等待倒计时或静音判定。
+- **文字与语音面试**：语音面试的面试官问题优先由服务端微软 Edge 在线神经语音合成，默认使用自然男声“云扬”（英文为男声 Andrew），并以 MP3 播放；网络或合成服务不可用时自动回退到浏览器语音。支持语音识别、压力面、全英文面试、单题限时与可视化读条；语音作答时可点击“结束回答”提前提交当前转写内容，无需等待倒计时或静音判定。
 - **简历与个性化提问**：支持图片、Word、PDF 简历解析与离线 OCR，也支持手动录入和修改。
 - **评估与复盘**：五维评分报告、同岗位历史面试对比、个性化提升方案、参考题库、面试记录、收藏题、个人笔记和排行榜。笔记按账号加密隔离地保存在云端，支持富文本和关联面试/题目；旧的本地笔记会在登录后合并上传。排行榜取每个账号的最高成绩，同分时更早完成的一场优先。
 - **数据持久化与导出**：账号、简历、面试记录、报告、收藏题和云端笔记保存在 MySQL；面试记录、收藏题、报告和方案支持导出 PDF。
@@ -27,7 +27,7 @@ AI 模拟面试与能力提升平台（面衡·InterGauge）面向计算机相�
 | 认证 | bcryptjs 密码哈希、服务端会话、httpOnly Cookie |
 | 图表 | Recharts |
 | 富文本 | react-quill-new |
-| 语音 | 浏览器 Web Speech API（SpeechSynthesis / SpeechRecognition） |
+| 语音 | 微软 Edge 在线神经语音 TTS（@andresaya/edge-tts，服务端合成）；浏览器 Web Speech API（SpeechRecognition 识别及 TTS 回退） |
 | 简历解析 | pdf-parse、mammoth、word-extractor、tesseract.js（离线 OCR） |
 | 本地知识库 | 岗位 Markdown 分块 + 三份题库规范化 JSON + BM25 / 中文二元组检索（轻量 RAG） |
 | PDF 导出 | html2canvas-pro + jsPDF |
@@ -72,6 +72,7 @@ ai-interview-lab/
 - MySQL 8 或更高版本，字符集使用 `utf8mb4`
 - 可用的 DeepSeek API Key
 - 语音面试建议使用 Chrome 或 Edge 浏览器
+- 面试官语音合成需服务器可访问微软 Edge 在线语音服务；若暂时不可用，会自动回退到浏览器内置的朗读语音
 
 ### 启动步骤
 
@@ -83,12 +84,14 @@ ai-interview-lab/
 
 2. 复制 `.env.example` 为 `.env.local`，填写真实配置：
 
-   ```env
-   DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
-   DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
-   ```
+    ```env
+    DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
+    DATABASE_URL=mysql://root:your_password@127.0.0.1:3306/ai_interview
+    ```
 
-   请不要将 `.env.local` 提交到仓库。
+    请不要将 `.env.local` 提交到仓库。
+
+    如需调整面试官音色，可在 `.env.local` 中选填 `TTS_VOICE_ZH` 和 `TTS_VOICE_EN`（合法的微软神经语音名称），不填时默认分别使用男声 `zh-CN-YunyangNeural` 和 `en-US-AndrewNeural`。完整示例见 `.env.example`。
 
 3. 确保 MySQL 服务已启动。`npm run db:init` 会尝试自动创建数据库和数据表；若数据库账号没有建库权限，可先手动创建 `ai_interview` 数据库（字符集 `utf8mb4`）。
 
