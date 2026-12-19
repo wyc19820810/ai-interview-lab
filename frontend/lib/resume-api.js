@@ -24,15 +24,30 @@ export async function uploadResume(file) {
   return data?.resume || null;
 }
 
-export async function saveResumeText(text) {
+export async function saveResumeText(text, source) {
   const data = await requestJson("/api/resume", {
     method: "PUT",
-    body: { text },
+    body: { text, ...(source === "ai" ? { source: "ai" } : {}) },
     errorMessage: "保存简历失败，请稍后再试。",
     timeoutMs: 30_000,
   });
 
   return data?.resume || null;
+}
+
+export async function generateResumeText(source) {
+  const data = await requestJson("/api/resume/generate", {
+    method: "POST",
+    body: { source },
+    errorMessage: "AI 生成简历失败，请稍后再试。",
+    timeoutMs: 90_000,
+  });
+
+  if (typeof data?.text !== "string" || !data.text.trim()) {
+    throw new Error("AI 未生成有效的简历内容，请补充描述后重试。");
+  }
+
+  return data.text;
 }
 
 export async function deleteResume() {

@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import {
+  AI_GENERATED_RESUME_NAME,
   MAX_RESUME_FILE_SIZE,
+  MAX_RESUME_SOURCE_LENGTH,
   MAX_RESUME_TEXT_LENGTH,
   RESUME_ACCEPT,
   RESUME_FILE_EXTENSIONS,
 } from "../../shared/resume-config";
 import {
+  generateResumeText,
   getResume,
   saveResumeText,
   uploadResume,
@@ -43,10 +46,13 @@ export default function ResumeStep({
   const [text, setText] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [aiSource, setAiSource] = useState("");
+  const [aiPreview, setAiPreview] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const busy = uploading || saving;
+  const busy = uploading || saving || generating;
 
   useEffect(() => {
     let active = true;
@@ -85,6 +91,7 @@ export default function ResumeStep({
   function openEditor(mode = "upload") {
     setEditing(true);
     setEditMode(mode);
+    setAiPreview("");
     setError("");
     setSuccess("");
   }
@@ -96,7 +103,18 @@ export default function ResumeStep({
 
     setEditing(false);
     setText(resume.text || "");
+    setAiPreview("");
     setError("");
+  }
+
+  function switchEditMode(mode) {
+    if (busy) {
+      return;
+    }
+
+    setEditMode(mode);
+    setError("");
+    setSuccess("");
   }
 
   async function handleFileChange(event) {
@@ -130,6 +148,7 @@ export default function ResumeStep({
 
       setResume(updated);
       setText(updated.text || "");
+      setAiPreview("");
       setEditing(false);
       setSuccess("简历已上传并解析成功。");
     } catch (requestError) {
@@ -180,6 +199,81 @@ export default function ResumeStep({
     }
   }
 
+  async function handleGenerateResume() {
+    if (busy) {
+      return;
+    }
+
+    const source = aiSource.trim();
+
+    if (!source) {
+      setError("请先填写你的自我描述或经历，再生成简历。");
+      return;
+    }
+
+    if (source.length > MAX_RESUME_SOURCE_LENGTH) {
+      setError(`自我描述不能超过 ${MAX_RESUME_SOURCE_LENGTH} 个字符。`);
+      return;
+    }
+
+    setGenerating(true);
+    setAiPreview("");
+    setError("");
+    setSuccess("");
+
+    try {
+      const generated = await generateResumeText(source);
+      setAiPreview(generated);
+      setSuccess("简历草稿已生成，请核对内容后保存。");
+    } catch (requestError) {
+      setError(requestError.message || "AI 生成简历失败，请稍后再试。");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function handleSaveAiResume(event) {
+    event.preventDefault();
+
+    if (busy) {
+      return;
+    }
+
+    const value = aiPreview.trim();
+
+    if (!value) {
+      setError("请先生成简历内容。");
+      return;
+    }
+
+    if (value.length > MAX_RESUME_TEXT_LENGTH) {
+      setError(`简历内容不能超过 ${MAX_RESUME_TEXT_LENGTH} 个字符。`);
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const updated = await saveResumeText(value, "ai");
+
+      if (!updated) {
+        throw new Error("服务端未返回保存后的简历，请重试。");
+      }
+
+      setResume(updated);
+      setText(updated.text || "");
+      setAiPreview("");
+      setEditing(false);
+      setSuccess("AI 简历已保存。");
+    } catch (requestError) {
+      setError(requestError.message || "保存简历失败，请稍后再试。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function handleUse() {
     if (!resume?.text || busy) {
       return;
@@ -206,7 +300,7 @@ export default function ResumeStep({
             个人简历
           </h1>
           <p className="mt-3 text-sm leading-6 text-gray-600">
-            上传图片、Word 或 PDF，或直接录入文字。简历只用于让后续问题与建议更贴合你的经历，不会改变面试评分的依据。
+            上传图片、Word 或 PDF，手动录入，或让 AI 根据你的描述生成简历草稿。简历只用于让后续问题与建议更贴合你的经历，不会改变面试评分的依据。
           </p>
         </div>
 
@@ -260,7 +354,11 @@ export default function ResumeStep({
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-gray-500">
                     <span className="rounded-full bg-gray-100 px-2.5 py-1">
-                      {resume.mimeType ? "文件简历" : "手动录入"}
+                      {resume.originalName === AI_GENERATED_RESUME_NAME
+                        ? "AI 智能生成"
+                        : resume.mimeType
+                          ? "文件简历"
+                          : "手动录入"}
                     </span>
                     {resume.fileSize ? (
                       <span>{formatFileSize(resume.fileSize)}</span>
@@ -280,18 +378,15 @@ export default function ResumeStep({
                 <div
                   role="tablist"
                   aria-label="简历录入方式"
-                  className="flex gap-2"
+                  className="flex flex-wrap gap-2"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={editMode === "upload"}
-                    onClick={() => {
-                      setEditMode("upload");
-                      setError("");
-                    }}
+                    onClick={() => switchEditMode("upload")}
                     disabled={busy}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                       editMode === "upload"
                         ? "bg-black text-white"
                         : "bg-gray-100 text-gray-600 hover:text-black"
@@ -303,18 +398,29 @@ export default function ResumeStep({
                     type="button"
                     role="tab"
                     aria-selected={editMode === "manual"}
-                    onClick={() => {
-                      setEditMode("manual");
-                      setError("");
-                    }}
+                    onClick={() => switchEditMode("manual")}
                     disabled={busy}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                       editMode === "manual"
                         ? "bg-black text-white"
                         : "bg-gray-100 text-gray-600 hover:text-black"
                     }`}
                   >
                     手动录入
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editMode === "ai"}
+                    onClick={() => switchEditMode("ai")}
+                    disabled={busy}
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                      editMode === "ai"
+                        ? "bg-black text-white"
+                        : "bg-gray-100 text-gray-600 hover:text-black"
+                    }`}
+                  >
+                    AI 智能生成
                   </button>
                 </div>
 
@@ -346,7 +452,7 @@ export default function ResumeStep({
                       图片和扫描版 PDF 会使用文字识别（OCR），解析可能需要一点时间。上传成功后会替换当前简历。
                     </p>
                   </div>
-                ) : (
+                ) : editMode === "manual" ? (
                   <form onSubmit={handleSaveText} className="mt-4">
                     <label
                       htmlFor="resume-text"
@@ -375,6 +481,103 @@ export default function ResumeStep({
                       {saving ? "正在保存…" : "保存简历内容"}
                     </button>
                   </form>
+                ) : (
+                  <div className="mt-4">
+                    {!aiPreview ? (
+                      <div>
+                        <label
+                          htmlFor="resume-ai-source"
+                          className="block text-sm font-medium text-gray-700"
+                        >
+                          你的自我描述
+                        </label>
+                        <p className="mt-1 text-xs leading-5 text-gray-500">
+                          像聊天一样写下你的教育背景、技能、项目、实习或工作经历，以及想应聘的岗位。信息越具体，生成的简历越贴近你的真实经历。
+                        </p>
+                        <textarea
+                          id="resume-ai-source"
+                          value={aiSource}
+                          onChange={(event) => setAiSource(event.target.value)}
+                          rows={9}
+                          maxLength={MAX_RESUME_SOURCE_LENGTH}
+                          disabled={busy}
+                          placeholder="例如：我是……，毕业于……，熟悉……。做过……项目，主要负责……，取得了……成果。想应聘……岗位。"
+                          className="mt-2 w-full resize-y rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm leading-6 text-gray-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/20 disabled:opacity-50"
+                        />
+                        <div className="mt-1 text-right text-xs text-gray-400">
+                          {aiSource.length} / {MAX_RESUME_SOURCE_LENGTH}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleGenerateResume}
+                          disabled={busy || !aiSource.trim()}
+                          aria-busy={generating}
+                          className="mt-3 w-full rounded-lg bg-black px-4 py-3 font-medium text-white transition hover:bg-gray-800 disabled:opacity-50"
+                        >
+                          {generating
+                            ? "AI 正在整理简历，请稍候…"
+                            : "AI 生成简历"}
+                        </button>
+                        <p className="mt-3 text-xs leading-5 text-gray-500">
+                          AI 只会根据你填写的信息整理固定模板，不会把你没提到的经历写进去。生成后可以先核对和修改，再决定是否保存。
+                        </p>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleSaveAiResume}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <label
+                            htmlFor="resume-ai-preview"
+                            className="text-sm font-medium text-gray-700"
+                          >
+                            AI 简历草稿（可编辑）
+                          </label>
+                          <span className="text-xs text-gray-500">
+                            保存前请核对信息的准确性
+                          </span>
+                        </div>
+                        <textarea
+                          id="resume-ai-preview"
+                          value={aiPreview}
+                          onChange={(event) => setAiPreview(event.target.value)}
+                          rows={16}
+                          maxLength={MAX_RESUME_TEXT_LENGTH}
+                          disabled={busy}
+                          className="mt-2 w-full resize-y rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm leading-6 text-gray-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/20 disabled:opacity-50"
+                        />
+                        <div className="mt-1 text-right text-xs text-gray-400">
+                          {aiPreview.length} / {MAX_RESUME_TEXT_LENGTH}
+                        </div>
+                        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                          <button
+                            type="submit"
+                            disabled={busy || !aiPreview.trim()}
+                            className="flex-1 rounded-lg bg-black px-4 py-3 font-medium text-white transition hover:bg-gray-800 disabled:opacity-50"
+                          >
+                            {saving ? "正在保存…" : "保存为我的简历"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (busy) {
+                                return;
+                              }
+
+                              setAiPreview("");
+                              setError("");
+                              setSuccess("");
+                            }}
+                            disabled={busy}
+                            className="rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            返回修改描述
+                          </button>
+                        </div>
+                        <p className="mt-3 text-xs leading-5 text-gray-500">
+                          保存后可在当前简历中查看并使用。返回修改描述会丢弃当前草稿，已填写的内容会保留。
+                        </p>
+                      </form>
+                    )}
+                  </div>
                 )}
 
                 {resume && (

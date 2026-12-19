@@ -1,6 +1,6 @@
 # AI 模拟面试与能力提升平台
 
-> 当前版本：0.3.1
+> 当前版本：0.3.5
 
 ## 项目简介
 
@@ -140,10 +140,10 @@ npm run test:cloud
 5. 网站运行期间，点击窗口右上角叉号会最小化到系统托盘，网站继续运行；点击托盘图标可重新打开窗口。窗口底部和托盘菜单中的「结束运行」用于结束网站和启动器。网站未运行时点击叉号直接退出程序，不会留在后台。
 6. 如果 MySQL 配置不是 `.env.example` 中的 `root@127.0.0.1:3306/ai_interview`，请先编辑 `.env.example` 中的对应值再使用启动器；如果 3000 端口被占用，请先关闭占用端口的程序。也可以忽略启动器，按上面的手动步骤运行。
 
-## 材料路径
+## 提交材料及仓库路径
 
-> 以下路径均相对于代码仓库根目录。
+> 以下为赛题第六章第 1 至 3 项材料在仓库中的具体路径，路径均相对于代码仓库根目录。
 
-1. **项目源代码**：`./`（主要目录：`app/`、`frontend/`、`backend/`、`shared/`、`public/`、`launcher/`）
-2. **本地知识库资料**：`backend/data/knowledge-base/`（含 `README.md`、`web-frontend.md`、`python-algorithm.md`、`shared-behavior.md`；配套题库 JSON 位于 `backend/data/question-banks/`）
+1. **项目源代码**：仓库根目录 `./`。其中 `app/` 为 Next.js 页面与 API 路由，`frontend/` 为界面组件、Hooks、页面与样式，`backend/` 为业务处理、知识库检索、数据库脚本及测试脚本，`shared/` 为前后端共享配置、校验与工具，`public/` 为品牌与面试官头像资源，`launcher/` 为 Windows 启动器源码；应用入口、构建配置和依赖清单位于仓库根目录。
+2. **本地知识库资料**：`backend/data/knowledge-base/`，包含 `README.md`、`web-frontend.md`、`python-algorithm.md`、`shared-behavior.md`。配套的本地题库数据位于 `backend/data/question-banks/`，包含 `README.md`、`frontend.json`、`python.json`、`brainteaser.json`。
 3. **工程开发过程文档及相关材料**：

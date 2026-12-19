@@ -5,6 +5,7 @@ import { requireUser } from "../lib/auth";
 import { getPool } from "../lib/db";
 import { parseResumeBuffer, ResumeParseError } from "../lib/parse-resume";
 import {
+  AI_GENERATED_RESUME_NAME,
   MAX_RESUME_FILE_SIZE,
   normalizeResumeContext,
   RESUME_FILE_EXTENSIONS,
@@ -300,6 +301,7 @@ export async function PUT(request) {
   }
 
   const normalized = normalizeResumeContext(body?.text);
+  const isAiGenerated = body?.source === "ai";
 
   if (!normalized.ok) {
     return noStoreJson({ error: normalized.error }, { status: 400 });
@@ -313,21 +315,46 @@ export async function PUT(request) {
     const row = await getCurrentResumeRow(auth.user.id);
 
     if (row) {
-      await getPool().execute(
-        `UPDATE resumes
-            SET extracted_text = ?, parse_status = 'parsed',
-                parse_error = NULL, is_current = 1
-          WHERE id = ? AND user_id = ?`,
-        [normalized.text, row.id, auth.user.id]
-      );
+      if (isAiGenerated) {
+        await getPool().execute(
+          `UPDATE resumes
+              SET original_name = ?, storage_path = '', mime_type = NULL,
+                  file_size = NULL, extracted_text = ?, parse_status = 'parsed',
+                  parse_error = NULL, is_current = 1
+            WHERE id = ? AND user_id = ?`,
+          [
+            AI_GENERATED_RESUME_NAME,
+            normalized.text,
+            row.id,
+            auth.user.id,
+          ]
+        );
+      } else {
+        await getPool().execute(
+          `UPDATE resumes
+              SET extracted_text = ?, parse_status = 'parsed',
+                  parse_error = NULL, is_current = 1
+            WHERE id = ? AND user_id = ?`,
+          [normalized.text, row.id, auth.user.id]
+        );
+      }
     } else {
       await getPool().execute(
         `INSERT INTO resumes
            (user_id, original_name, storage_path, mime_type, file_size,
             extracted_text, parse_status, parse_error, is_current)
          VALUES (?, ?, ?, NULL, NULL, ?, 'parsed', NULL, 1)`,
-        [auth.user.id, "手动录入简历", "", normalized.text]
+        [
+          auth.user.id,
+          isAiGenerated ? AI_GENERATED_RESUME_NAME : "手动录入简历",
+          "",
+          normalized.text,
+        ]
       );
+    }
+
+    if (isAiGenerated && row?.storage_path) {
+      await removeStoredFile(row.storage_path);
     }
 
     const updated = await getCurrentResumeRow(auth.user.id);
