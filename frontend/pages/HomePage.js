@@ -15,6 +15,10 @@ import LeaderboardStep from "../components/LeaderboardStep";
 import { requestJson } from "../lib/api-client";
 import { DEFAULT_BRAIN_TEASER_EVERY } from "../../shared/interview-config";
 import {
+  DEFAULT_ACCOUNT_SETTINGS,
+  normalizeAccountSettings,
+} from "../../shared/account";
+import {
   requestInterviewer,
   requestReport,
   requestPlan,
@@ -134,6 +138,10 @@ export default function Home() {
   const [step, setStep] = useState(STEPS.WELCOME);
   const [nickname, setNickname] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [accountId, setAccountId] = useState(null);
+  const [accountSettings, setAccountSettings] = useState({
+    ...DEFAULT_ACCOUNT_SETTINGS,
+  });
   const [authLoading, setAuthLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -184,7 +192,7 @@ export default function Home() {
     retrySave: retryNotesSave,
     flushPendingSaves,
     hasUnsavedChanges: hasUnsavedNotes,
-  } = useCloudNotes(nickname, notesReloadKey);
+  } = useCloudNotes(Boolean(nickname), notesReloadKey, accountId ?? "guest");
 
   // 页面刷新后向后端确认会话，保持真实登录状态
   useEffect(() => {
@@ -201,6 +209,10 @@ export default function Home() {
           setNickname(data.user.nickname);
           const admin = data.user.role === "admin";
           setIsAdmin(admin);
+          setAccountId(data.user.id ?? null);
+          const settings = normalizeAccountSettings(data.user.settings);
+          setAccountSettings(settings);
+          applyAccountSettings(settings);
           setStep(admin ? STEPS.WELCOME : STEPS.RESUME);
         }
       } catch (error) {
@@ -229,6 +241,30 @@ export default function Home() {
     };
   }
 
+  function applyAccountSettings(value) {
+    const settings = normalizeAccountSettings(value);
+    setDifficulty(settings.difficulty);
+    setStressMode(settings.stressMode);
+    setBrainTeaser(settings.brainTeaser);
+    setBrainTeaserEvery(settings.brainTeaserEvery);
+    setEnglishMode(settings.englishMode);
+    return settings;
+  }
+
+  // 保存个人资料时同步最新昵称/角色；偏好只更新为“下次开新面试的默认值”，
+  // 不覆盖用户正在编辑的本轮面试配置。
+  function handleAccountUpdated(user) {
+    if (!user?.nickname) {
+      return;
+    }
+    setNickname(user.nickname);
+    setIsAdmin(user.role === "admin");
+    if (user.id != null) {
+      setAccountId(user.id);
+    }
+    setAccountSettings(normalizeAccountSettings(user.settings));
+  }
+
   // 品牌首页按登录状态显示「登录」；管理员主按钮进入管理中心，也可从次级入口开始模拟面试
   function handleStart() {
     if (!nickname) {
@@ -242,6 +278,7 @@ export default function Home() {
       return;
     }
 
+    applyAccountSettings(accountSettings);
     setPosition("");
     setResumeSnapshot(null);
     setStep(STEPS.RESUME);
@@ -257,14 +294,13 @@ export default function Home() {
     setNickname(name);
     const admin = user?.role === "admin";
     setIsAdmin(admin);
+    setAccountId(user?.id ?? null);
     setLogoutError("");
     resetSession();
     setPosition("");
-    setDifficulty("中");
-    setStressMode(false);
-    setBrainTeaser(false);
-    setBrainTeaserEvery(DEFAULT_BRAIN_TEASER_EVERY);
-    setEnglishMode(false);
+    const settings = normalizeAccountSettings(user?.settings);
+    setAccountSettings(settings);
+    applyAccountSettings(settings);
     setResumeSnapshot(null);
     setStep(admin ? STEPS.WELCOME : STEPS.RESUME);
   }
@@ -301,12 +337,11 @@ export default function Home() {
     resetSession();
     setNickname("");
     setIsAdmin(false);
+    setAccountId(null);
+    const defaults = { ...DEFAULT_ACCOUNT_SETTINGS };
+    setAccountSettings(defaults);
+    applyAccountSettings(defaults);
     setPosition("");
-    setDifficulty("中");
-    setStressMode(false);
-    setBrainTeaser(false);
-    setBrainTeaserEvery(DEFAULT_BRAIN_TEASER_EVERY);
-    setEnglishMode(false);
     setResumeSnapshot(null);
     setStep(STEPS.LOGIN);
     setLoggingOut(false);
@@ -620,6 +655,7 @@ export default function Home() {
   // 再来一次：清空本轮对话与产物，重新选择本轮使用的简历；全局笔记保留
   function restartInterview() {
     resetSession();
+    applyAccountSettings(accountSettings);
     setPosition("");
     setResumeSnapshot(null);
     setStep(STEPS.RESUME);
@@ -772,6 +808,8 @@ export default function Home() {
           onOpenLeaderboard={handleOpenLeaderboard}
           onOpenUsers={handleOpenUsers}
           onLogout={handleLogout}
+          onSwitchAccount={handleSwitchAccount}
+          onProfileUpdated={handleAccountUpdated}
         />
         <main className="app-main">{content}</main>
       </div>
@@ -795,6 +833,10 @@ export default function Home() {
         admin={isAdmin}
         nickname={nickname}
         onSwitchAccount={handleSwitchAccount}
+        onLogout={handleLogout}
+        loggingOut={loggingOut}
+        logoutError={logoutError}
+        onProfileUpdated={handleAccountUpdated}
       />
     );
   }

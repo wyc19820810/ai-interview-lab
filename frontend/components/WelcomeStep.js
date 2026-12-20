@@ -1,6 +1,7 @@
 "use client";
 
 import HomeSpotlight from "./HomeSpotlight";
+import UserCenterMenu from "./UserCenterMenu";
 
 export default function WelcomeStep({
   onStart,
@@ -9,6 +10,10 @@ export default function WelcomeStep({
   admin = false,
   nickname = "",
   onSwitchAccount,
+  onLogout,
+  loggingOut = false,
+  logoutError = "",
+  onProfileUpdated,
 }) {
   return (
     <div
@@ -16,16 +21,19 @@ export default function WelcomeStep({
       className="home-welcome relative isolate flex min-h-screen w-full items-center justify-center px-6 py-12"
     >
       {loggedIn && nickname ? (
-        <div className="absolute right-4 top-4 flex max-w-[42vw] items-center gap-1 whitespace-nowrap text-sm text-gray-500 sm:right-6 sm:top-6">
+        <div className="absolute right-4 top-4 z-[10002] flex max-w-[calc(100vw-2rem)] items-center gap-1 whitespace-nowrap text-sm text-gray-500 sm:right-6 sm:top-6">
           <span className="hidden shrink-0 text-gray-400 sm:inline">
             登录账号：
           </span>
-          <span
-            className="min-w-0 truncate font-medium text-gray-700"
-            title={nickname}
-          >
-            {nickname}
-          </span>
+          <UserCenterMenu
+            nickname={nickname}
+            admin={admin}
+            onLogout={onLogout}
+            loggingOut={loggingOut}
+            logoutError={logoutError}
+            onSwitchAccount={onSwitchAccount}
+            onProfileUpdated={onProfileUpdated}
+          />
         </div>
       ) : null}
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center text-center">

@@ -23,7 +23,7 @@ function getNoteId(note) {
  * 云端笔记：登录后从数据库加载，编辑时自动保存，创建新笔记时迁移旧浏览器数据。
  * 本地存储只作为旧版本数据的迁移来源，不再作为笔记的持久化位置。
  */
-export function useCloudNotes(enabled, reloadKey = 0) {
+export function useCloudNotes(enabled, reloadKey = 0, accountKey = "session") {
   const [notes, setNotesState] = useState([]);
   const [activeNoteId, setActiveNoteIdState] = useState(null);
   const [ready, setReady] = useState(false);
@@ -405,7 +405,7 @@ export function useCloudNotes(enabled, reloadKey = 0) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, reloadKey]);
+  }, [enabled, reloadKey, accountKey]);
 
   return {
     notes,

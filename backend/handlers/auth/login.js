@@ -7,6 +7,7 @@ import {
   validateCredentials,
   verifyPassword,
 } from "../../lib/auth";
+import { getUserProfileById } from "../../lib/user-profile";
 
 export const runtime = "nodejs";
 
@@ -54,6 +55,14 @@ export async function POST(request) {
       );
     }
 
+    const user = await getUserProfileById(userRow.id);
+    if (!user) {
+      return Response.json(
+        { error: "昵称或密码错误。" },
+        { status: 401 }
+      );
+    }
+
     await getPool().execute(
       "DELETE FROM auth_sessions WHERE user_id = ? AND expires_at <= NOW(3)",
       [userRow.id]
@@ -81,13 +90,7 @@ export async function POST(request) {
       );
     }
 
-    return Response.json({
-      user: {
-        id: Number(userRow.id),
-        nickname: userRow.username,
-        role: userRow.role === "admin" ? "admin" : "user",
-      },
-    });
+    return Response.json({ user });
   } catch (error) {
     console.error("登录失败：", error);
     return Response.json(

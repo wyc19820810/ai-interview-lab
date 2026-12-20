@@ -1,5 +1,7 @@
 "use client";
 
+import UserCenterMenu from "./UserCenterMenu";
+
 const NAV_ITEMS = [
   { key: "home", label: "首页", handler: "onGoHome" },
   { key: "new", label: "新面试", handler: "onNewInterview" },
@@ -34,6 +36,8 @@ export default function AppHeader({
   onOpenLeaderboard,
   onOpenUsers,
   onLogout,
+  onSwitchAccount,
+  onProfileUpdated,
 }) {
   const handlers = {
     onGoHome,
@@ -92,25 +96,15 @@ export default function AppHeader({
         </nav>
 
         <div className="order-2 ml-auto flex shrink-0 items-center gap-3 sm:order-3">
-          <span
-            className="max-w-32 truncate text-sm text-gray-500"
-            title={nickname}
-          >
-            {nickname}
-          </span>
-          {admin ? (
-            <span className="rounded-full bg-black px-2 py-1 text-[11px] font-semibold text-white">
-              管理员
-            </span>
-          ) : null}
-          <button
-            type="button"
-            onClick={onLogout}
-            disabled={loggingOut}
-            className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-500 transition hover:bg-gray-100 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loggingOut ? "退出中…" : "退出登录"}
-          </button>
+          <UserCenterMenu
+            nickname={nickname}
+            admin={admin}
+            onLogout={onLogout}
+            loggingOut={loggingOut}
+            logoutError={logoutError}
+            onSwitchAccount={onSwitchAccount}
+            onProfileUpdated={onProfileUpdated}
+          />
         </div>
       </div>
 

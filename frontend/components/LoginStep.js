@@ -139,7 +139,7 @@ export default function LoginStep({ onLogin, onBack }) {
               autoComplete="username"
             />
             <p className="mt-1.5 text-xs text-gray-400">
-              2–20 个字符，将作为登录账号，注册后不可修改。
+              2–20 个字符，昵称即登录账号；登录后可在个人中心修改，旧昵称会被释放。
             </p>
           </div>
 

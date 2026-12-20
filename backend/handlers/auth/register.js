@@ -6,6 +6,7 @@ import {
   setSessionCookie,
   validateCredentials,
 } from "../../lib/auth";
+import { DEFAULT_ACCOUNT_SETTINGS } from "../../../shared/account";
 
 export const runtime = "nodejs";
 
@@ -49,6 +50,12 @@ export async function POST(request) {
       id: Number(result.insertId),
       nickname: username,
       role: "user",
+      phone: "",
+      email: "",
+      bio: "",
+      settings: { ...DEFAULT_ACCOUNT_SETTINGS },
+      createdAt: null,
+      updatedAt: null,
     };
   } catch (error) {
     if (connection) {

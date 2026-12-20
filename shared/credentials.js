@@ -9,7 +9,7 @@ export function normalizeUsername(value) {
   return typeof value === "string" ? value.normalize("NFC").trim() : "";
 }
 
-export function validateCredentials({ username, password }) {
+export function validateUsername(username) {
   const name = normalizeUsername(username);
   const nameLength = Array.from(name).length;
 
@@ -17,6 +17,10 @@ export function validateCredentials({ username, password }) {
     return "昵称长度需为 2–20 个字符。";
   }
 
+  return "";
+}
+
+export function validatePassword(password) {
   if (typeof password !== "string" || password.length === 0) {
     return "请输入密码。";
   }
@@ -30,4 +34,9 @@ export function validateCredentials({ username, password }) {
   }
 
   return "";
+}
+
+export function validateCredentials({ username, password }) {
+  const usernameError = validateUsername(username);
+  return usernameError || validatePassword(password);
 }
