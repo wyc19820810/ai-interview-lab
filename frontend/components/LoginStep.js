@@ -212,30 +212,6 @@ export default function LoginStep({ onLogin, onBack }) {
           </button>
         </div>
 
-        <div className="mt-7">
-          <div className="flex items-center gap-3">
-            <span className="h-px flex-1 bg-gray-200" />
-            <span className="text-xs text-gray-400">其他登录方式</span>
-            <span className="h-px flex-1 bg-gray-200" />
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => showHint("微信登录为演示按钮，暂未接入。")}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
-            >
-              微信登录
-            </button>
-            <button
-              type="button"
-              onClick={() => showHint("QQ 登录为演示按钮，暂未接入。")}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
-            >
-              QQ 登录
-            </button>
-          </div>
-        </div>
-
         {onBack && (
           <div className="mt-6 text-center">
             <button
