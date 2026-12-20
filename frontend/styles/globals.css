@@ -2273,6 +2273,34 @@ textarea:disabled {
   }
 }
 
+/* 首页鼠标反色圆：跟随鼠标，以差值混合翻转圆内的背景、文字与按钮明暗 */
+.home-spotlight {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10001;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: #ffffff;
+  mix-blend-mode: difference;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  transition: opacity 140ms ease;
+}
+
+.home-spotlight[data-visible="true"] {
+  opacity: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .home-spotlight {
+    display: none;
+  }
+}
+
 /* 首页开场动画：品牌图标与标题居中展示，随后淡出 */
 .home-intro {
   position: fixed;

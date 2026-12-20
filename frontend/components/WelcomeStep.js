@@ -1,5 +1,7 @@
 "use client";
 
+import HomeSpotlight from "./HomeSpotlight";
+
 export default function WelcomeStep({
   onStart,
   onStartInterview,
@@ -39,10 +41,11 @@ export default function WelcomeStep({
         <p className="mt-5 font-serif text-xl italic text-gray-500">
           Explore your more possibilities.
         </p>
+        {/* 悬停时保持纯黑：鼠标在按钮上时反色圆会把纯黑翻成纯白。 */}
         <button
           type="button"
           onClick={() => onStart()}
-          className="mt-10 rounded-full bg-black px-12 py-3.5 text-base font-medium text-white transition hover:bg-gray-800"
+          className="mt-10 rounded-full bg-black px-12 py-3.5 text-base font-medium text-white transition"
         >
           {loggedIn ? (admin ? "进入管理" : "进入面试") : "登录"}
         </button>
@@ -70,6 +73,7 @@ export default function WelcomeStep({
           </button>
         ) : null}
       </div>
+      <HomeSpotlight />
     </div>
   );
 }
