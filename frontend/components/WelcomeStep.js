@@ -11,7 +11,7 @@ export default function WelcomeStep({
   return (
     <div
       data-welcome-screen
-      className="relative flex min-h-screen w-full items-center justify-center bg-gray-50 px-6 py-12"
+      className="home-welcome relative isolate flex min-h-screen w-full items-center justify-center px-6 py-12"
     >
       {loggedIn && nickname ? (
         <div className="absolute right-4 top-4 flex max-w-[42vw] items-center gap-1 whitespace-nowrap text-sm text-gray-500 sm:right-6 sm:top-6">

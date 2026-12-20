@@ -2238,6 +2238,41 @@ textarea:disabled {
   background: #e5e5e5;
 }
 
+/* 首页水彩背景：由品牌纹理拉宽、柔化并淡化，中央再覆一层轻雾以托住文字 */
+.home-welcome {
+  background-color: #fbfcff;
+  background-image: url("/backgrounds/home-watercolor-light.webp");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.home-welcome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 50% 42% at 50% 46%,
+    rgba(252, 253, 255, 0.62) 0%,
+    rgba(252, 253, 255, 0.5) 36%,
+    rgba(252, 253, 255, 0.2) 68%,
+    rgba(252, 253, 255, 0) 100%
+  );
+}
+
+@media (max-width: 639px) {
+  .home-welcome::before {
+    background: radial-gradient(
+      ellipse 90% 34% at 50% 44%,
+      rgba(252, 253, 255, 0.5) 0%,
+      rgba(252, 253, 255, 0.32) 54%,
+      rgba(252, 253, 255, 0) 100%
+    );
+  }
+}
+
 /* 首页开场动画：品牌图标与标题居中展示，随后淡出 */
 .home-intro {
   position: fixed;
@@ -2247,7 +2282,11 @@ textarea:disabled {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: #f9fafb;
+  background-color: #fbfcff;
+  background-image: url("/backgrounds/home-watercolor-light.webp");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
   animation: home-intro-fade 2.4s ease forwards;
 }
 
