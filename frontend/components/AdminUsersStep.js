@@ -99,7 +99,7 @@ export default function AdminUsersStep() {
           <StatCard
             label="普通用户 / 管理员"
             value={`${ordinaryCount} / ${adminCount}`}
-            hint="管理员不会进入普通候选人流程"
+            hint="管理员也可使用面试与学习功能"
           />
           <StatCard
             label="上榜用户"
@@ -298,7 +298,7 @@ export default function AdminUsersStep() {
           </>
         )}
         <p className="mt-3 text-xs leading-5 text-gray-400">
-          统计说明：「面试记录」为该用户在面试记录页保存的场次；「面试最佳分」取这些场次中的最高综合得分；「排行榜展示」为候选人端排行榜当前展示的唯一成绩。管理员录入的成绩只计入排行榜展示，不会伪造面试记录。
+          统计说明：「面试记录」为该用户在面试记录页保存的场次；「面试最佳分」取这些场次中的最高综合得分；「排行榜展示」为候选人端排行榜当前展示的唯一成绩。管理员本人完成的面试同样计入记录与排名；管理员录入的成绩只计入排行榜展示，不会伪造面试记录。
         </p>
       </div>
     </div>

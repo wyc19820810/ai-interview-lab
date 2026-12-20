@@ -229,7 +229,7 @@ export default function Home() {
     };
   }
 
-  // 品牌首页按登录状态显示「登录」或「进入面试」
+  // 品牌首页按登录状态显示「登录」；管理员主按钮进入管理中心，也可从次级入口开始模拟面试
   function handleStart() {
     if (!nickname) {
       setStep(STEPS.LOGIN);
@@ -790,6 +790,7 @@ export default function Home() {
     return (
       <WelcomeStep
         onStart={handleStart}
+        onStartInterview={restartInterview}
         loggedIn={Boolean(nickname)}
         admin={isAdmin}
         nickname={nickname}

@@ -13,10 +13,7 @@ const NAV_ITEMS = [
 ];
 
 const ADMIN_NAV_ITEMS = [
-  { key: "home", label: "首页", handler: "onGoHome" },
-  { key: "questionBank", label: "参考题库", handler: "onOpenQuestionBank" },
-  { key: "notes", label: "笔记", handler: "onOpenNotes" },
-  { key: "leaderboard", label: "排行榜", handler: "onOpenLeaderboard" },
+  ...NAV_ITEMS,
   { key: "users", label: "用户管理", handler: "onOpenUsers" },
 ];
 
@@ -54,7 +51,11 @@ export default function AppHeader({
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+      <div
+        className={`mx-auto flex w-full ${
+          admin ? "max-w-7xl" : "max-w-6xl"
+        } flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3`}
+      >
         <div className="order-1 shrink-0">
           <p className="text-sm font-black tracking-tight text-gray-900">
             {admin ? "AI 模拟面试 · 管理中心" : "AI 模拟面试"}

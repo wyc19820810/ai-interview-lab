@@ -97,7 +97,6 @@ export default function AdminLeaderboardStep() {
     };
   }, [reloadKey]);
 
-  const ordinaryUsers = users.filter((user) => user.role !== "admin");
   const linkedCount = entries.filter((entry) => entry.userId).length;
   const topScore =
     entries.length > 0
@@ -304,11 +303,6 @@ export default function AdminLeaderboardStep() {
                     </option>
                   ))}
                 </select>
-                {ordinaryUsers.length === 0 && users.length > 0 ? (
-                  <p className="mt-1 text-xs text-gray-500">
-                    当前除管理员外暂无普通用户，可先在候选人端注册账号。
-                  </p>
-                ) : null}
               </div>
               <div>
                 <label

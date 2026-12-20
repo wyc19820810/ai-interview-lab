@@ -2,6 +2,7 @@
 
 export default function WelcomeStep({
   onStart,
+  onStartInterview,
   loggedIn = false,
   admin = false,
   nickname = "",
@@ -45,6 +46,20 @@ export default function WelcomeStep({
         >
           {loggedIn ? (admin ? "进入管理" : "进入面试") : "登录"}
         </button>
+        {loggedIn && admin && onStartInterview ? (
+          <>
+            <p className="mt-4 max-w-md text-sm leading-6 text-gray-500">
+              也可以直接开始模拟面试，使用面试记录、收藏题、报告与提升方案等全部功能。
+            </p>
+            <button
+              type="button"
+              onClick={() => onStartInterview()}
+              className="mt-3 rounded-full border border-gray-300 bg-white px-8 py-2.5 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
+            >
+              开始模拟面试
+            </button>
+          </>
+        ) : null}
         {loggedIn && onSwitchAccount ? (
           <button
             type="button"
