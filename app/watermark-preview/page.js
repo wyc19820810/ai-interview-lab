@@ -96,7 +96,7 @@ export default function WatermarkPreview() {
                 <span style={{ color: "#f87171", fontWeight: 700 }}>● 压力面</span><span>剩余 19:02</span>
               </div>
               <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-                {["interviewer1_cut.png", "interviewer2_cut.png", "interviewer3_cut.png"].map((f) => (
+                {["interviewer1_cut.webp", "interviewer2_cut.webp", "interviewer3_cut.webp"].map((f) => (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img key={f} src={"/interviewers/" + f} alt="" style={{ width: 44, height: 56, objectFit: "contain", objectPosition: "top" }} />
                 ))}

@@ -5,3 +5,4 @@ out/
 *.log
 .env*.local
 backend/uploads/
+launcher/app-icon.ico

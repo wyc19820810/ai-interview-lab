@@ -1,12 +1,12 @@
 "use client";
 
 const STRESS_PHOTOS = [
-  "/interviewers/interviewer1_cut.png",
-  "/interviewers/interviewer2_cut.png",
-  "/interviewers/interviewer3_cut.png",
+  "/interviewers/interviewer1_cut.webp",
+  "/interviewers/interviewer2_cut.webp",
+  "/interviewers/interviewer3_cut.webp",
 ];
 
-const NORMAL_PHOTO = "/interviewers/interviewer_normal_cut.png";
+const NORMAL_PHOTO = "/interviewers/interviewer_normal_cut.webp";
 
 /**
  * 抽象面试官半身像。
