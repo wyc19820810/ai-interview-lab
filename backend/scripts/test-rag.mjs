@@ -22,9 +22,9 @@ const counts = Object.fromEntries(
   ])
 );
 
-check("三份题库全部载入，共 838 道题", () => {
-  assert.deepEqual(counts, { frontend: 208, python: 110, brainteaser: 520 });
-  assert.equal(allChunks.length, 838);
+check("三份题库全部载入，共 593 道题", () => {
+  assert.deepEqual(counts, { frontend: 208, python: 110, brainteaser: 275 });
+  assert.equal(allChunks.length, 593);
   assert.ok(allChunks.every((chunk) => chunk.kind === "question-bank"));
 });
 
@@ -54,11 +54,11 @@ check("清洗题干时保留参考答案中的代码符号（*args / **kwargs）
   assert.match(kwargsChunk.content, /def wrapper\(\*args, \*\*kwargs\)/);
 });
 
-check("岗位加载范围：前端 208 + 脑洞 520，Python 110 + 脑洞 520", () => {
+check("岗位加载范围：前端 208 + 脑洞 275，Python 110 + 脑洞 275", () => {
   const frontendChunks = loadQuestionBankChunks("Web前端工程师");
   const pythonChunks = loadQuestionBankChunks("Python算法工程师");
-  assert.equal(frontendChunks.length, 728);
-  assert.equal(pythonChunks.length, 630);
+  assert.equal(frontendChunks.length, 483);
+  assert.equal(pythonChunks.length, 385);
   assert.ok(
     frontendChunks.every((chunk) =>
       ["frontend", "brainteaser"].includes(chunk.bank)

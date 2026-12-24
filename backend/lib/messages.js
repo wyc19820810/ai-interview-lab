@@ -59,6 +59,42 @@ export function normalizeInterviewMessages(messages) {
   }));
 }
 
+export const BRAIN_TEASER_ANNOUNCEMENT = "接下来是一道脑洞题";
+
+function normalizeBrainTeaserMatchText(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+export function formatChineseBrainTeaserReply(content, brainCandidates = []) {
+  const reply = normalizeInterviewReply(content).trim();
+
+  if (!reply) {
+    return null;
+  }
+
+  const candidates = (Array.isArray(brainCandidates) ? brainCandidates : [])
+    .map((item) => String(item?.question || "").trim())
+    .filter(Boolean)
+    .sort((left, right) => right.length - left.length);
+  const normalizedReply = normalizeBrainTeaserMatchText(reply);
+  const matchedStem = candidates.find(
+    (question) => normalizedReply.includes(normalizeBrainTeaserMatchText(question))
+  );
+
+  if (!matchedStem) {
+    return null;
+  }
+
+  if (/(?:接下来|下面)[^。！？\n]{0,12}脑洞题/.test(reply)) {
+    return reply;
+  }
+
+  return `${BRAIN_TEASER_ANNOUNCEMENT}：${matchedStem}`;
+}
+
 // Interview bubbles render plain text, so Markdown bold markers must not leak
 // into the candidate-facing reply. Keep code spans and fenced blocks untouched
 // (for example `**kwargs`, `2 ** 3`, or `src/**/*`).

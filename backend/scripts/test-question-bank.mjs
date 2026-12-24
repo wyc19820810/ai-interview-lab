@@ -94,10 +94,10 @@ try {
   );
 
   record(
-    "题库数据已导入（前端/Python/脑洞 = 208/110/520）",
+    "题库数据已导入（前端/Python/脑洞 = 208/110/275）",
     counts.frontend === 208 &&
       counts.python === 110 &&
-      counts.brainteaser === 520,
+      counts.brainteaser === 275,
     `frontend=${counts.frontend} python=${counts.python} brainteaser=${counts.brainteaser}`
   );
 

@@ -334,11 +334,11 @@ try {
   );
 
   record(
-    "三份题库共 838 题全部进入本地 RAG 知识库",
-    allBankChunks.length === 838 &&
+    "三份题库共 593 题全部进入本地 RAG 知识库",
+    allBankChunks.length === 593 &&
       bankCounts.frontend === 208 &&
       bankCounts.python === 110 &&
-      bankCounts.brainteaser === 520 &&
+      bankCounts.brainteaser === 275 &&
       allBankChunks.every(
         (chunk) =>
           chunk.kind === "question-bank" &&
