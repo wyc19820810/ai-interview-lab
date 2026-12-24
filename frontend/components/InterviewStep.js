@@ -5,7 +5,6 @@ import { useSpeech } from "../hooks/useSpeech";
 import {
   getDifficulty,
   GLOBAL_INTERVIEW_SECONDS,
-  MAX_ANSWERS,
 } from "../../shared/interview-config";
 import FavoriteButton from "./FavoriteButton";
 import InterviewerAvatar from "./InterviewerAvatar";
@@ -229,15 +228,7 @@ export default function InterviewStep({
     }
   }, [globalRemaining]);
 
-  // 题目答完：达到最大题数后，等当前这一轮结束再触发结束
-  useEffect(() => {
-    const answerCount = messages.filter((message) => message.role === "user").length;
-    if (answerCount >= MAX_ANSWERS && !pendingEnd && !loading && !paused) {
-      setPendingEnd(true);
-    }
-  }, [messages, pendingEnd, loading, paused]);
-
-  // 到点自动结束：若当前这一轮还在进行（用户正在回答 / AI 思考中），等它完成后立刻结束
+  // 20 分钟到点自动结束：若当前这一轮还在进行（用户正在回答 / AI 思考中），等它完成后立刻结束
   useEffect(() => {
     const last = messages[messages.length - 1];
     const canSpeak =

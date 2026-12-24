@@ -1,4 +1,4 @@
-export const MAX_INTERVIEW_MESSAGES = 60;
+export const MAX_INTERVIEW_MESSAGES = 500;
 export const MAX_MESSAGE_CHARACTERS = 4000;
 export const MAX_HISTORY_CHARACTERS = 60000;
 

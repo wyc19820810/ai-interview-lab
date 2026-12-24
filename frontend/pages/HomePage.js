@@ -501,7 +501,7 @@ export default function Home() {
     }
   }
 
-  // 结束面试：生成报告后进入报告导航页（手动点击 / 超时 / 答完 都走这里）
+  // 结束面试：生成报告后进入报告导航页（手动点击 / 到时自动结束 都走这里）
   async function handleEndInterview(options = {}) {
     const { excludeLastQuestion = false } = options || {};
     if (loading || reportLoading || messages.length === 0) {

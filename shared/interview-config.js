@@ -63,7 +63,6 @@ export function getDifficulty(value) {
 }
 
 export const GLOBAL_INTERVIEW_SECONDS = 20 * 60;
-export const MAX_ANSWERS = 5;
 
 export const DEFAULT_BRAIN_TEASER_EVERY = 3;
 export const BRAIN_TEASER_EVERY_OPTIONS = Object.freeze([1, 2, 3, 4, 5]);
